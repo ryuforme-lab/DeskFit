@@ -7,7 +7,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
 [assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.4.1.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.4");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.4.1");
                 return;
             }
             Application.EnableVisualStyles();
@@ -50,7 +50,7 @@ internal sealed partial class DeskFit : ApplicationContext
         StartInput();
         StartMapTools();
         StartNeighbors();
-        menu.Items.Add("DeskFit 1.4").Enabled = false;
+        menu.Items.Add("DeskFit 1.4.1").Enabled = false;
         menu.Items.Add("設定…", null, delegate { OpenSettings(); });
         tray.DoubleClick += delegate { OpenSettings(); };
         menu.Items.Add(undoItem);
@@ -65,12 +65,12 @@ internal sealed partial class DeskFit : ApplicationContext
             HideMapTools();
             ResetDrag();
             ConfigureFill();
-            tray.Text = paused ? "DeskFit 1.4　｜　一時停止中" : "DeskFit 1.4　｜　ダブルクリックで設定";
+            tray.Text = paused ? "DeskFit 1.4.1　｜　一時停止中" : "DeskFit 1.4.1　｜　ダブルクリックで設定";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.4　｜　ダブルクリックで設定";
+        tray.Text = "DeskFit 1.4.1　｜　ダブルクリックで設定";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;

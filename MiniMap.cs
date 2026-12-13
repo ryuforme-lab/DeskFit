@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 internal enum MapCommand { Place, Maximize, Center, Undo, Standard, Close }
 
-internal sealed class MiniMap : Form
+internal sealed partial class MiniMap : Form
 {
     internal delegate void Choose(IntPtr w,Point p,MapCommand command,Rectangle target,IntPtr other);
     sealed class Display
@@ -48,9 +48,6 @@ internal sealed class MiniMap : Form
     readonly double scale;
     readonly Font regular,strong,small;
     readonly string[] labels;
-    readonly Color navy=Color.FromArgb(18,47,68), ink=Color.FromArgb(25,50,71);
-    readonly Color blue=Color.FromArgb(30,102,191),green=Color.FromArgb(203,242,222);
-    readonly Color slate=Color.FromArgb(214,225,237),orange=Color.FromArgb(255,173,67);
     const string Hint="クリックで配置・交換　／　ドラッグで範囲を指定";
     string hint=Hint;
     int hot=-1,pressed=-1;
@@ -92,7 +89,7 @@ internal sealed class MiniMap : Form
         scale=Math.Min(Native.Scale(source,100)/100.0,Math.Min((local.Width-16)/520.0,(local.Height-16)/646.0));
         scale=Math.Max(0.55,scale);
         regular=new Font("Yu Gothic UI",U(14),FontStyle.Regular,GraphicsUnit.Pixel);
-        strong=new Font("Yu Gothic UI",U(15),FontStyle.Bold,GraphicsUnit.Pixel);
+        strong=new Font("Yu Gothic UI",U(17),FontStyle.Bold,GraphicsUnit.Pixel);
         small=new Font("Yu Gothic UI",U(12),FontStyle.Regular,GraphicsUnit.Pixel);
         int width=U(508);
         double factor=Math.Min(U(462)/(double)union.Width,U(418)/(double)union.Height);
@@ -103,7 +100,7 @@ internal sealed class MiniMap : Form
         if(y+height>local.Bottom-6)y=Math.Max(local.Top+6,at.Y-height-U(14));
         Bounds=new Rectangle(x,y,width,height);
         int ox=(width-(int)(union.Width*factor))/2;
-        int oy=U(78)+(canvasHeight-(int)(union.Height*factor))/2;
+        int oy=U(69)+(canvasHeight-(int)(union.Height*factor))/2;
         int index=0;
         RememberIcon(source);
         foreach(var screen in all)
@@ -111,7 +108,7 @@ internal sealed class MiniMap : Form
             var b=screen.Bounds;
             var outer=new Rectangle(ox+(int)((b.X-union.X)*factor),oy+(int)((b.Y-union.Y)*factor),
                 (int)(b.Width*factor),(int)(b.Height*factor));
-            outer.Inflate(-U(4),-U(4));
+            outer.Inflate(-U(5),-U(6));
             if(outer.Width<4 || outer.Height<4)continue;
             var d=new Display { Work=screen.WorkingArea, Map=outer,
                 Label=(screen.Primary?"メイン":"サブ "+(++index))+"   "+b.Width+" × "+b.Height };
@@ -129,8 +126,8 @@ internal sealed class MiniMap : Form
             d.EmptyLabel=d.Project(free);
             screens.Add(d);
         }
-        for(int i=0;i<4;i++) actions.Add(new Rectangle(U(16+i*121),height-U(54),U(113),U(38)));
-        actions.Add(new Rectangle(width-U(47),U(10),U(36),U(34)));
+        for(int i=0;i<4;i++) actions.Add(new Rectangle(U(18+i*120),height-U(61),U(112),U(42)));
+        actions.Add(new Rectangle(width-U(53),U(16),U(34),U(34)));
     }
 
     protected override CreateParams CreateParams
@@ -161,90 +158,10 @@ internal sealed class MiniMap : Form
         if(disposing)
         {
             foreach(var icon in icons.Values)icon.Dispose();
+            DisposeGlass();
             regular.Dispose();strong.Dispose();small.Dispose();
         }
         base.Dispose(disposing);
-    }
-
-    void Box(Graphics g,Color color,Rectangle r)
-    {
-        if(r.Width<=0 || r.Height<=0)return;
-        using(var brush=new SolidBrush(color))g.FillRectangle(brush,r);
-    }
-    void TextIn(Graphics g,string label,Font font,Color color,Rectangle r,bool left=false)
-    {
-        if(r.Width<1 || r.Height<1)return;
-        TextRenderer.DrawText(g,label,font,r,color,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|
-            TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|
-            (left?TextFormatFlags.Left:TextFormatFlags.HorizontalCenter));
-    }
-    void DrawWindow(Graphics g,Rectangle r,IntPtr w,bool active)
-    {
-        if(r.Width<3 || r.Height<3)return;
-        Box(g,Color.White,r);
-        r.Inflate(-1,-1);
-        Box(g,active?blue:slate,r);
-        int size=U(20);
-        if(r.Width<size+4 || r.Height<size+4)return;
-        bool showName=r.Height>=U(53) && r.Width>=U(62);
-        int midY=r.Top+r.Height/2;
-        g.DrawIcon(icons[w],new Rectangle(r.Left+(r.Width-size)/2,midY-size/2-(showName?U(10):0),size,size));
-        if(showName) TextIn(g,names[w],small,active?Color.White:ink,
-            new Rectangle(r.Left+3,midY+U(1),r.Width-6,U(19)));
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g=e.Graphics;
-        int width=ClientSize.Width, height=ClientSize.Height;
-        Box(g,navy,new Rectangle(0,0,width,U(54)));
-        g.DrawIcon(icons[source],new Rectangle(U(17),U(15),U(24),U(24)));
-        TextIn(g,names[source]+" の配置先",strong,Color.White,new Rectangle(U(52),0,width-U(111),U(54)),true);
-        Box(g,Color.FromArgb(243,247,250),new Rectangle(0,U(54),width,height-U(169)));
-        foreach(var d in screens)
-        {
-            var r=d.Map;
-            Box(g,green,r);
-            if(d.EmptyLabel.Width>U(58) && d.EmptyLabel.Height>U(32))
-                TextIn(g,"空き",regular,Color.FromArgb(19,109,80),d.EmptyLabel);
-            for(int i=d.Windows.Count-1;i>=0;i--)
-            {
-                var t=d.Windows[i]; DrawWindow(g,d.Project(t.Area),t.Window,false);
-            }
-            var self=d.Project(original);
-            if(!self.IsEmpty && !zoomed)DrawWindow(g,self,source,true);
-            var hotArea=d.Project(selected);
-            if(!hotArea.IsEmpty)
-            {
-                Box(g,Color.FromArgb(130,orange),hotArea);
-                using(var pen=new Pen(Color.FromArgb(220,113,10),U(2)){Alignment=PenAlignment.Inset})
-                    g.DrawRectangle(pen,hotArea);
-            }
-            using(var line=new Pen(zoomed && !self.IsEmpty?blue:navy,U(2)))g.DrawRectangle(line,r);
-            if(r.Width>U(100) && r.Height>U(54))
-            {
-                Rectangle tag=new Rectangle(r.Left,r.Top,Math.Min(r.Width,U(145)),U(19));
-                Box(g,navy,tag);
-                TextIn(g,d.Label,small,Color.White,tag);
-            }
-        }
-        int row=height-U(110);
-        Color[] colors={blue,green,slate,orange};
-        string[] keys={"操作中","空き","ほかの窓","配置先"};
-        for(int i=0;i<4;i++)
-        {
-            int x=U(49+i*109);
-            Box(g,colors[i],new Rectangle(x,row+U(7),U(12),U(12)));
-            TextIn(g,keys[i],small,ink,new Rectangle(x+U(18),row,U(87),U(26)),true);
-        }
-        TextIn(g,hint,regular,ink,new Rectangle(U(12),height-U(86),width-U(24),U(26)));
-        for(int i=0;i<actions.Count;i++)
-        {
-            bool disabled=i==2 && !canUndo;
-            if(i!=4 || i==hot) Box(g,i==hot && !disabled?Color.FromArgb(0,105,109):Color.FromArgb(235,242,246),actions[i]);
-            TextIn(g,labels[i],i==4?strong:regular,disabled?Color.SlateGray:i==hot||i==4?Color.White:ink,actions[i]);
-        }
-        using(var outline=new Pen(navy))g.DrawRectangle(outline,0,0,width-1,height-1);
     }
 
     Rectangle Centered()
@@ -257,6 +174,7 @@ internal sealed class MiniMap : Form
 
     void Pick(Point p)
     {
+        shine=p;
         hot=actions.FindIndex(r=>r.Contains(p));
         selected=Rectangle.Empty;
         swapTarget=IntPtr.Zero;
@@ -349,7 +267,7 @@ internal sealed class MiniMap : Form
     protected override void OnMouseLeave(EventArgs e)
     {
         if(ClientRectangle.Contains(PointToClient(Cursor.Position)))return;
-        if(dragScreen==null) {hot=-1; selected=Rectangle.Empty; hint=Hint; preview.Hide(); Invalidate();}
+        if(dragScreen==null) {shine=Point.Empty; hot=-1; selected=Rectangle.Empty; hint=Hint; preview.Hide(); Invalidate();}
     }
     // The non-activating preview can temporarily transfer focus to the source app.
     // MapMouse handles clicks outside the chooser independently of focus.

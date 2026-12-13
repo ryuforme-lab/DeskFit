@@ -174,7 +174,7 @@ internal sealed class SettingsForm : Form
             Bounds = new Rectangle(24,17,32,32) });
         top.Controls.Add(new Label { Text="DeskFit", ForeColor=Color.White, AutoSize=true,
             Location=new Point(67,15), Font=new Font("Segoe UI",17F,FontStyle.Bold) });
-        top.Controls.Add(new Label { Text="v1.4", ForeColor=Color.FromArgb(98,239,202),
+        top.Controls.Add(new Label { Text="v1.4.1", ForeColor=Color.FromArgb(98,239,202),
             TextAlign=ContentAlignment.MiddleRight, Bounds=new Rectangle(361,15,92,36) });
         Controls.Add(top);
 
