@@ -21,6 +21,24 @@ internal static partial class Native
             (DwmGetWindowAttribute(w, 14, out hidden, 4) != 0 || hidden == 0);
     }
 
+    internal static Rectangle KeepGrip(Rectangle area, int border)
+    {
+        if (area.IsEmpty || border <= 0 || border > 64) return area;
+        int edge = Screen.FromRectangle(area).WorkingArea.Bottom;
+        int room = edge - area.Bottom;
+        if (room >= 0 && room < border && area.Height > border)
+            area.Height -= border - room;
+        return area;
+    }
+
+    internal static Rectangle SwapPreview(IntPtr w, Point p)
+    {
+        Rect raw;
+        Rectangle destination = Frame(Beneath(w,p));
+        return GetWindowRect(w,out raw) ? KeepGrip(destination,raw.Bottom-VisibleFrame(w,raw.Bounds).Bottom)
+                                        : Rectangle.Empty;
+    }
+
     // EnumWindows visits top-level windows in z-order, including the moving window.
     internal static IntPtr Beneath(IntPtr moving, Point p)
     {
@@ -44,12 +62,14 @@ internal static partial class Native
     {
         internal readonly IntPtr Window;
         internal readonly Rectangle Area;
+        readonly bool keepGrip;
         readonly uint pid, thread;
 
-        internal Position(IntPtr window, Rectangle area)
+        internal Position(IntPtr window, Rectangle area, bool protectBottom=false)
         {
             Window = window;
             Area = area;
+            keepGrip = protectBottom;
             thread = GetWindowThreadProcessId(window, out pid);
         }
 
@@ -66,13 +86,15 @@ internal static partial class Native
             Rect raw;
             if (!Valid() || !GetWindowRect(Window, out raw)) return false;
             Rectangle frame = VisibleFrame(Window, raw.Bounds);
-            if (frame == Area) return true;
             int l = frame.Left - raw.Left, t = frame.Top - raw.Top;
             int r = raw.Right - frame.Right, b = raw.Bottom - frame.Bottom;
+            // Re-evaluate after a monitor change, since the border may change with DPI.
+            var target = keepGrip ? KeepGrip(Area,b) : Area;
+            if (frame == target) return true;
             if (Math.Max(Math.Max(Math.Abs(l),Math.Abs(t)), Math.Max(Math.Abs(r),Math.Abs(b))) > 64)
                 return false;
-            return SetWindowPos(Window, IntPtr.Zero, Area.Left-l, Area.Top-t,
-                Area.Width+l+r, Area.Height+t+b, 0x0014 | 0x0200 | 0x4000);
+            return SetWindowPos(Window, IntPtr.Zero, target.Left-l, target.Top-t,
+                target.Width+l+r, target.Height+t+b, 0x0014 | 0x0200 | 0x4000);
         }
     }
 }
@@ -93,11 +115,11 @@ internal sealed partial class DeskFit
     {
         if (from.IsEmpty || to.IsEmpty) return;
         var previous = new List<Native.Position> { new Native.Position(w,from) };
-        var next = new List<Native.Position> { new Native.Position(w,to) };
+        var next = new List<Native.Position> { new Native.Position(w,to,true) };
         if (other != IntPtr.Zero)
         {
             previous.Add(new Native.Position(other,to));
-            next.Add(new Native.Position(other,from));
+            next.Add(new Native.Position(other,from,true));
         }
         if (!MoveTogether(next.ToArray())) return;
         Remember(previous.ToArray());
@@ -137,7 +159,7 @@ internal sealed partial class DeskFit
         // Different monitor scale factors can change the invisible border after the move.
         if (held || Native.Pressed(1) || Native.Pressed(2)) return;
         foreach (var target in pending)
-            if (target.Valid() && Native.Frame(target.Window) != target.Area) target.Move();
+            target.Move();
     }
 
     void Undo()

@@ -7,7 +7,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
 [assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.3.1.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.3");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.3.1");
                 return;
             }
             Application.EnableVisualStyles();
@@ -49,7 +49,7 @@ internal sealed partial class DeskFit : ApplicationContext
         if (hook == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         StartInput();
         StartNeighbors();
-        menu.Items.Add("DeskFit 1.3").Enabled = false;
+        menu.Items.Add("DeskFit 1.3.1").Enabled = false;
         menu.Items.Add("設定…", null, delegate { OpenSettings(); });
         tray.DoubleClick += delegate { OpenSettings(); };
         menu.Items.Add(undoItem);
@@ -63,12 +63,12 @@ internal sealed partial class DeskFit : ApplicationContext
             paused = pause.Checked;
             ResetDrag();
             ConfigureFill();
-            tray.Text = paused ? "DeskFit 1.3　｜　一時停止中" : "DeskFit 1.3　｜　ダブルクリックで設定";
+            tray.Text = paused ? "DeskFit 1.3.1　｜　一時停止中" : "DeskFit 1.3.1　｜　ダブルクリックで設定";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.3　｜　ダブルクリックで設定";
+        tray.Text = "DeskFit 1.3.1　｜　ダブルクリックで設定";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -173,7 +173,8 @@ internal static partial class Native
             if (!GetWindowRect(w, out raw) || !work.IntersectsWith(raw.Bounds)) return true;
             Rectangle r = Rectangle.Intersect(work, VisibleFrame(w, raw.Bounds));
             if (r.Width <= 0 || r.Height <= 0) return true;
-            if (r.Width >= work.Width - 2 && r.Height >= work.Height - 2) return false;
+            if (r.Width >= work.Width - 2 && r.Top <= work.Top + 2 &&
+                raw.Bottom >= work.Bottom - 2) return false;
             blocks.Add(r);
             return true;
         }, IntPtr.Zero);
@@ -203,6 +204,9 @@ internal static partial class Native
             return Rectangle.Empty;
         var minimum = new Size(Math.Max(240 * (int)dpi / 96, limit.MinTrack.X - l - r),
                                Math.Max(160 * (int)dpi / 96, limit.MinTrack.Y - t - b));
+        // The bottom resize hit zone can be entirely outside the visible DWM frame.
+        // Keep the actual window bottom above the taskbar, including in previews.
+        work.Height -= Math.Max(0,b);
         return Layout.Find(work, Obstacles(w, work), drop, minimum, choices, spacing);
     }
 }
