@@ -9,6 +9,8 @@ internal static partial class Native
     [DllImport("user32.dll", EntryPoint="SendMessageTimeoutW")]
     static extern IntPtr QueryWindow(IntPtr w, uint message, IntPtr wp, IntPtr lp, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr window,ref Point point);
+    [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr parent,Point point,uint flags);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags,int x,int y,uint data,UIntPtr extra);
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr w);
     [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr w,int command);
@@ -24,7 +26,16 @@ internal static partial class Native
     internal static bool Caption(IntPtr w,Point p)
     {
         IntPtr hit;
-        return QueryWindow(w,0x84,IntPtr.Zero,Coordinates(p),3,20,out hit)!=IntPtr.Zero && (int)hit==2;
+        if(QueryWindow(w,0x84,IntPtr.Zero,Coordinates(p),3,20,out hit)==IntPtr.Zero)return false;
+        if(hit==(IntPtr)2)return true; // HTCAPTION
+        if(hit!=(IntPtr)1)return false; // Never override a resize border or system button.
+        // Explorer hosts the non-client title area inside its client area.
+        // Start at the app HWND so the floating badge cannot intercept this test.
+        Point client=p;
+        if(!ScreenToClient(w,ref client))return false;
+        IntPtr child=ChildWindowFromPointEx(w,client,1);
+        return child!=IntPtr.Zero && child!=w &&
+            QueryWindow(child,0x84,IntPtr.Zero,Coordinates(p),3,20,out hit)!=IntPtr.Zero && hit==(IntPtr)2;
     }
 
     internal static void CancelMenu(IntPtr w)
@@ -57,18 +68,28 @@ internal static partial class Native
     internal static Rectangle ButtonSlot(IntPtr w,bool left)
     {
         Rectangle box=Frame(w);
-        int size=Scale(w,22), step=Scale(w,30), y=box.Top+Scale(w,7);
+        int size=Scale(w,22), step=Scale(w,30);
         int min=box.Left+Scale(w,36),max=box.Right-Scale(w,145)-size;
-        for(int i=0;i<12;i++)
+        for(int i=0;i<24;i++)
         {
-            int x=left ? min+step*i : max-step*i;
-            if(x<min || x>max) break;
-            var middle=new Point(x+size/2,y+size/2);
-            if(Root(middle)!=w || !Caption(w,middle)) continue;
-            bool free=true;
-            foreach(var p in new[]{new Point(x,y),new Point(x+size-1,y),new Point(x,y+size-1),new Point(x+size-1,y+size-1)})
-                if(Root(p)!=w || !Caption(w,p)) { free=false; break; }
-            if(free)return new Rectangle(x,y,size,size);
+            // Prefer the configured side. Try the opposite side if tabs fill it.
+            bool fromLeft=i<12 ? left : !left;
+            int offsetX=step*(i%12);
+            int x=fromLeft ? min+offsetX : max-offsetX;
+            if(x<min || x>max) continue;
+            // All candidate heights share this row. Reject tabs and controls first.
+            var center=new Point(x+size/2,box.Top+Scale(w,18));
+            if(Root(center)!=w || !Caption(w,center))continue;
+            foreach(int offset in new[]{7,10,12,5})
+            {
+                int y=box.Top+Scale(w,offset);
+                var middle=new Point(x+size/2,y+size/2);
+                if(middle!=center && (Root(middle)!=w || !Caption(w,middle)))continue;
+                bool free=true;
+                foreach(var p in new[]{new Point(x,y),new Point(x+size-1,y),new Point(x,y+size-1),new Point(x+size-1,y+size-1)})
+                    if(Root(p)!=w || !Caption(w,p)) { free=false; break; }
+                if(free)return new Rectangle(x,y,size,size);
+            }
         }
         return Rectangle.Empty;
     }
@@ -123,7 +144,7 @@ internal sealed class MapBadge : Form
     protected override bool ShowWithoutActivation {get{return true;}}
     protected override CreateParams CreateParams
     {
-        get {var cp=base.CreateParams;cp.ExStyle|=0x08000080;return cp;}
+        get {var cp=base.CreateParams;cp.ExStyle|=0x08000088;return cp;}
     }
     protected override void OnPaint(PaintEventArgs e)
     {
