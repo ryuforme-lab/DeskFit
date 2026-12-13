@@ -100,7 +100,12 @@ internal sealed partial class DeskFit
             next.Add(new Native.Position(other,from));
         }
         if (!MoveTogether(next.ToArray())) return;
-        history.Add(previous.ToArray());
+        Remember(previous.ToArray());
+    }
+
+    void Remember(Native.Position[] previous)
+    {
+        history.Add(previous);
         if (history.Count > 10) history.RemoveAt(0);
     }
 
@@ -122,6 +127,7 @@ internal sealed partial class DeskFit
         }
         pending = targets;
         correction.Start();
+        RefreshSoon();
         return true;
     }
 

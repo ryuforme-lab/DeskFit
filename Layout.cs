@@ -22,8 +22,11 @@ internal static class Layout
     // Sweep from each possible left edge. At each right edge, the union
     // of the occupied vertical intervals leaves the available gaps.
     internal static Rectangle Find(Rectangle work, List<Rectangle> blockers,
-        Point pointer, Size minimum, List<Rectangle> options = null)
+        Point pointer, Size minimum, List<Rectangle> options = null, int spacing = 0)
     {
+        // Only expand blockers. Monitor edges stay flush with the work area.
+        if (spacing > 0)
+            blockers = blockers.ConvertAll(r => Rectangle.Intersect(work, Rectangle.Inflate(r,spacing,spacing)));
         var lefts = new SortedSet<int> { work.Left };
         var rights = new SortedSet<int> { work.Right };
         foreach (Rectangle b in blockers)
@@ -76,8 +79,8 @@ internal static class Layout
                 if (!ordered.Exists(r => r.Contains(candidate))) ordered.Add(candidate);
             }
             int mid = work.Left + work.Width / 2;
-            var left = Rectangle.FromLTRB(work.Left, work.Top, mid, work.Bottom);
-            var right = Rectangle.FromLTRB(mid, work.Top, work.Right, work.Bottom);
+            var left = Rectangle.FromLTRB(work.Left, work.Top, mid-spacing/2, work.Bottom);
+            var right = Rectangle.FromLTRB(mid+spacing-spacing/2, work.Top, work.Right, work.Bottom);
             foreach (Rectangle preset in new[] { pointer.X < mid ? left : right,
                                                  pointer.X < mid ? right : left, work })
                 if (preset.Width >= minimum.Width && preset.Height >= minimum.Height &&

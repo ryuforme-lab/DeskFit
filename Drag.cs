@@ -14,7 +14,7 @@ internal sealed partial class DeskFit
     IntPtr moving, origin, destination, pressedWindow;
     Rectangle before;
     Point start, drop;
-    bool held;
+    bool held, linkOnly;
     Native.BrowserDrag browser;
     Rectangle sourceSlot;
     IntPtr wheelMonitor, wheelWindow;
@@ -39,9 +39,11 @@ internal sealed partial class DeskFit
 
     void ResetDrag()
     {
+        CancelLinks();
         track.Stop();
         settle.Stop();
         held = false;
+        linkOnly = false;
         moving = pressedWindow = IntPtr.Zero;
         browser = null;
         ClearWheel();
@@ -94,8 +96,9 @@ internal sealed partial class DeskFit
                 destination = Native.MonitorFromPoint(p, 0);
                 if (destination != wheelMonitor) ClearWheel();
                 swap = Swapping();
-                if ((moving != IntPtr.Zero || browser != null) && Dragged(p) &&
-                    EnabledOn(destination))
+                if (Native.Pressed(options.Skip)) CancelLinks();
+                linkOnly = !Dragged(p) || !EnabledOn(destination);
+                if (links != null || ((moving != IntPtr.Zero || browser != null) && !linkOnly))
                     settle.Start();
                 else ResetDrag();
             }
@@ -118,9 +121,11 @@ internal sealed partial class DeskFit
 
     void OnMove(IntPtr hookId, uint type, IntPtr window, int obj, int child, uint thread, uint time)
     {
+        if (type == MoveEnd) RefreshSoon();
         if (paused || !held || window == IntPtr.Zero || window != pressedWindow) return;
         if (type == MoveEnd)
         {
+            CancelLinks();
             // Escape or a cancelled system move while the button is still down.
             moving = IntPtr.Zero;
             ClearWheel();
@@ -132,6 +137,7 @@ internal sealed partial class DeskFit
         if (!Native.CanMove(window) || !Native.GetWindowRect(window, out raw)) return;
         moving = window;
         before = raw.Bounds;
+        BeginLinks();
         track.Start();
     }
 
@@ -150,11 +156,11 @@ internal sealed partial class DeskFit
 
     Rectangle SelectGap(IntPtr w, IntPtr monitor, Point p)
     {
-        if (choices == null && steps == 0) return Native.Plan(w, monitor, p, null);
+        if (choices == null && steps == 0) return Native.Plan(w, monitor, p, null, options.Gap);
         if (choices == null)
         {
             choices = new List<Rectangle>();
-            Rectangle initial = Native.Plan(w, monitor, p, choices);
+            Rectangle initial = Native.Plan(w, monitor, p, choices, options.Gap);
             if (initial.IsEmpty && steps > 0) steps--;
         }
         int n = choices.Count;
@@ -172,6 +178,13 @@ internal sealed partial class DeskFit
         }
         IntPtr monitor = Native.MonitorFromPoint(p, 0);
         if (!Dragged(p) || Native.Pressed(options.Skip))
+        {
+            RestoreLinks();
+            ClearWheel();
+            overlay.Hide();
+            return;
+        }
+        if (UpdateLinks(false))
         {
             ClearWheel();
             overlay.Hide();
@@ -205,6 +218,7 @@ internal sealed partial class DeskFit
         IntPtr window = Target(drop);
         try
         {
+            if (UpdateLinks(true) || linkOnly) return;
             if (window == IntPtr.Zero || Native.Pressed(1) || Native.Pressed(2) ||
                 !Native.Available(window) || Native.MonitorFromPoint(drop, 0) != destination) return;
             bool original = window == pressedWindow && !sourceSlot.IsEmpty;

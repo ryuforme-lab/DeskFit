@@ -7,7 +7,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
 [assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.2");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.3");
                 return;
             }
             Application.EnableVisualStyles();
@@ -48,7 +48,8 @@ internal sealed partial class DeskFit : ApplicationContext
         hook = Native.SetWinEventHook(MoveStart, MoveEnd, IntPtr.Zero, callback, 0, 0, 2);
         if (hook == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         StartInput();
-        menu.Items.Add("DeskFit 1.2").Enabled = false;
+        StartNeighbors();
+        menu.Items.Add("DeskFit 1.3").Enabled = false;
         menu.Items.Add("設定…", null, delegate { OpenSettings(); });
         tray.DoubleClick += delegate { OpenSettings(); };
         menu.Items.Add(undoItem);
@@ -61,12 +62,13 @@ internal sealed partial class DeskFit : ApplicationContext
         pause.CheckedChanged += delegate {
             paused = pause.Checked;
             ResetDrag();
-            tray.Text = paused ? "DeskFit 1.2　｜　一時停止中" : "DeskFit 1.2　｜　ダブルクリックで設定";
+            ConfigureFill();
+            tray.Text = paused ? "DeskFit 1.3　｜　一時停止中" : "DeskFit 1.3　｜　ダブルクリックで設定";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.2　｜　ダブルクリックで設定";
+        tray.Text = "DeskFit 1.3　｜　ダブルクリックで設定";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -79,6 +81,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             Native.UnhookWinEvent(hook);
             Native.UnhookWindowsHookEx(mouseHook);
+            StopNeighbors();
             shortcut.Dispose();
             correction.Dispose();
             if (settings != null) settings.Dispose();
@@ -177,7 +180,7 @@ internal static partial class Native
         return blocks;
     }
 
-    internal static Rectangle Plan(IntPtr w, IntPtr monitor, Point drop, List<Rectangle> choices)
+    internal static Rectangle Plan(IntPtr w, IntPtr monitor, Point drop, List<Rectangle> choices, int spacing)
     {
         var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
         Rect raw;
@@ -200,6 +203,6 @@ internal static partial class Native
             return Rectangle.Empty;
         var minimum = new Size(Math.Max(240 * (int)dpi / 96, limit.MinTrack.X - l - r),
                                Math.Max(160 * (int)dpi / 96, limit.MinTrack.Y - t - b));
-        return Layout.Find(work, Obstacles(w, work), drop, minimum, choices);
+        return Layout.Find(work, Obstacles(w, work), drop, minimum, choices, spacing);
     }
 }
