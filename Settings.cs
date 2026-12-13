@@ -9,6 +9,8 @@ internal sealed class Preferences
     internal bool Auto = true, Wheel = true, Swap = true, Preview = true, Tabs = true;
     internal bool Linked = true, Fill;
     internal int Gap;
+    internal bool HoldMenu = true, MapButton = true, ButtonLeft;
+    internal int ButtonOpacity = 85;
     internal int Fit = 17, Exchange = 18, Skip = 16, UndoKey = 'Z';
     const string Config = @"Software\DeskFit";
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -21,8 +23,15 @@ internal sealed class Preferences
         {
             if (key == null) return p;
             var flags = key.GetValue("Options") as byte[];
-            if (flags == null || (flags.Length != 9 && flags.Length != 12)) return p;
-            if (flags.Length == 12)
+            if (flags == null || (flags.Length != 9 && flags.Length != 12 && flags.Length != 16)) return p;
+            if (flags.Length == 16)
+            {
+                p.HoldMenu = flags[12]!=0;
+                p.MapButton = flags[13]!=0;
+                p.ButtonLeft = flags[14]!=0;
+                p.ButtonOpacity = Math.Max(30,Math.Min(100,(int)flags[15]));
+            }
+            if (flags.Length >= 12)
             {
                 p.Linked = flags[9]!=0;
                 p.Fill = flags[10]!=0;
@@ -65,7 +74,8 @@ internal sealed class Preferences
             key.SetValue("Options", new byte[] { Convert.ToByte(Auto), Convert.ToByte(Wheel),
                 Convert.ToByte(Swap), Convert.ToByte(Preview), Convert.ToByte(Tabs),
                 (byte)Fit,(byte)Exchange,(byte)Skip,(byte)UndoKey,
-                Convert.ToByte(Linked), Convert.ToByte(Fill), (byte)Gap });
+                Convert.ToByte(Linked), Convert.ToByte(Fill), (byte)Gap,
+                Convert.ToByte(HoldMenu), Convert.ToByte(MapButton), Convert.ToByte(ButtonLeft), (byte)ButtonOpacity });
     }
 }
 
@@ -119,6 +129,7 @@ internal sealed partial class DeskFit
         settings = new SettingsForm(options,icon,delegate(Preferences next, bool startup) {
             next.Save(startup);
             options = next;
+            HideMapTools();
             ConfigureFill();
             ConfigureShortcut();
             if (options.UndoKey != 0 && !shortcut.Active)
@@ -133,6 +144,9 @@ internal sealed class SettingsForm : Form
 {
     readonly CheckBox auto, wheel, swap, preview, tabs, startup, linked, fill;
     readonly NumericUpDown gap;
+    readonly CheckBox holdMenu, mapButton;
+    readonly ComboBox buttonSide;
+    readonly NumericUpDown opacity;
     readonly ComboBox fit, exchange, skip, undo;
     readonly Action<Preferences,bool> save;
     readonly Color accent = Color.FromArgb(0,104,107);
@@ -160,7 +174,7 @@ internal sealed class SettingsForm : Form
             Bounds = new Rectangle(24,17,32,32) });
         top.Controls.Add(new Label { Text="DeskFit", ForeColor=Color.White, AutoSize=true,
             Location=new Point(67,15), Font=new Font("Segoe UI",17F,FontStyle.Bold) });
-        top.Controls.Add(new Label { Text="v1.3.1", ForeColor=Color.FromArgb(98,239,202),
+        top.Controls.Add(new Label { Text="v1.4", ForeColor=Color.FromArgb(98,239,202),
             TextAlign=ContentAlignment.MiddleRight, Bounds=new Rectangle(361,15,92,36) });
         Controls.Add(top);
 
@@ -190,6 +204,33 @@ internal sealed class SettingsForm : Form
         undo = Choice("元に戻す",541,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
         startup = Tick("Windows へのサインイン時に DeskFit を起動する",587,Preferences.Startup);
 
+        var general = new System.Collections.Generic.List<Control>();
+        foreach(Control item in Controls) if(item!=top) general.Add(item);
+        Heading("ミニマップの開き方",86);
+        holdMenu = Tick("タイトルバーの空白を右クリックで長押し（0.4秒）",122,p.HoldMenu);
+        mapButton = Tick("タイトルバーにマウスを置いたときにボタンを表示",158,p.MapButton);
+        buttonSide = Choice("ボタンの表示位置",207,new[]{"右寄せ","左寄せ"},p.ButtonLeft?1:0);
+        Controls.Add(new Label { Text="ボタンの不透明度（%）", Bounds=new Rectangle(24,248,248,28) });
+        opacity = new NumericUpDown { Minimum=30, Maximum=100, Increment=5, Value=p.ButtonOpacity,
+            Bounds=new Rectangle(280,246,173,28) };
+        Controls.Add(opacity);
+        Heading("配置の操作",318);
+        Controls.Add(new Label { Text="空き領域をクリックすると、そこに窓が収まります。\nほかの窓をクリックすると位置と大きさを交換します。\n枠をドラッグして好きな範囲に置くこともできます。\n\n選択をやめるには、マップの外をクリックします。\n通常の右クリックでは元のメニューが開きます。",
+            Bounds=new Rectangle(24,360,435,220) });
+        var mapControls = new System.Collections.Generic.List<Control>();
+        foreach(Control item in Controls)
+            if(item!=top && !general.Contains(item)) {mapControls.Add(item); item.Visible=false;}
+        var page = new Button { Text="ミニマップ設定", Bounds=new Rectangle(240,16,146,35),
+            ForeColor=Color.White, FlatStyle=FlatStyle.Flat, BackColor=accent };
+        page.FlatAppearance.BorderSize=0;
+        top.Controls.Add(page);
+        bool mapPage=false;
+        page.Click+=delegate {
+            mapPage=!mapPage;
+            foreach(var item in general) item.Visible=!mapPage;
+            foreach(var item in mapControls) item.Visible=mapPage;
+            page.Text=mapPage ? "基本設定に戻る" : "ミニマップ設定";
+        };
         var bottom = new Panel { Bounds=new Rectangle(0,632,480,76),BackColor=Color.FromArgb(241,246,248) };
         var cancel = new Button { Text="キャンセル",DialogResult=DialogResult.Cancel,
             Bounds=new Rectangle(229,19,108,38),BackColor=Color.White,FlatStyle=FlatStyle.Flat };
@@ -241,6 +282,8 @@ internal sealed class SettingsForm : Form
         try
         {
             save(new Preferences { Auto=auto.Checked, Tabs=tabs.Checked, Preview=preview.Checked,
+                HoldMenu=holdMenu.Checked, MapButton=mapButton.Checked, ButtonLeft=buttonSide.SelectedIndex==1,
+                ButtonOpacity=(int)opacity.Value,
                 Linked=linked.Checked, Fill=fill.Checked, Gap=(int)gap.Value,
                 Wheel=wheel.Checked, Swap=swap.Checked, Fit=a+16, Exchange=b+16, Skip=c+16,
                 UndoKey=undo.SelectedIndex==0 ? 0 : 'A'+undo.SelectedIndex-1 },startup.Checked);

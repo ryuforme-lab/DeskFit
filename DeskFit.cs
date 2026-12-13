@@ -7,7 +7,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
 [assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.3.1.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.3.1");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.4");
                 return;
             }
             Application.EnableVisualStyles();
@@ -48,8 +48,9 @@ internal sealed partial class DeskFit : ApplicationContext
         hook = Native.SetWinEventHook(MoveStart, MoveEnd, IntPtr.Zero, callback, 0, 0, 2);
         if (hook == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         StartInput();
+        StartMapTools();
         StartNeighbors();
-        menu.Items.Add("DeskFit 1.3.1").Enabled = false;
+        menu.Items.Add("DeskFit 1.4").Enabled = false;
         menu.Items.Add("設定…", null, delegate { OpenSettings(); });
         tray.DoubleClick += delegate { OpenSettings(); };
         menu.Items.Add(undoItem);
@@ -61,14 +62,15 @@ internal sealed partial class DeskFit : ApplicationContext
         var pause = new ToolStripMenuItem("一時停止") { CheckOnClick = true };
         pause.CheckedChanged += delegate {
             paused = pause.Checked;
+            HideMapTools();
             ResetDrag();
             ConfigureFill();
-            tray.Text = paused ? "DeskFit 1.3.1　｜　一時停止中" : "DeskFit 1.3.1　｜　ダブルクリックで設定";
+            tray.Text = paused ? "DeskFit 1.4　｜　一時停止中" : "DeskFit 1.4　｜　ダブルクリックで設定";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.3.1　｜　ダブルクリックで設定";
+        tray.Text = "DeskFit 1.4　｜　ダブルクリックで設定";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
@@ -81,6 +83,10 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             Native.UnhookWinEvent(hook);
             Native.UnhookWindowsHookEx(mouseHook);
+            HideMapTools();
+            hover.Dispose();
+            longPress.Dispose();
+            badge.Dispose();
             StopNeighbors();
             shortcut.Dispose();
             correction.Dispose();

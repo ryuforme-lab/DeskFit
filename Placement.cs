@@ -63,13 +63,17 @@ internal static partial class Native
         internal readonly IntPtr Window;
         internal readonly Rectangle Area;
         readonly bool keepGrip;
+        readonly bool restoreNormal, restoreMax;
         readonly uint pid, thread;
 
-        internal Position(IntPtr window, Rectangle area, bool protectBottom=false)
+        internal Position(IntPtr window, Rectangle area, bool protectBottom=false,
+            bool undoMaximize=false, bool wasMaximized=false)
         {
             Window = window;
             Area = area;
             keepGrip = protectBottom;
+            restoreNormal=undoMaximize;
+            restoreMax=wasMaximized;
             thread = GetWindowThreadProcessId(window, out pid);
         }
 
@@ -77,24 +81,31 @@ internal static partial class Native
         {
             uint current;
             if (thread == 0 || thread != GetWindowThreadProcessId(Window, out current) ||
-                current != pid || !Available(Window) || Area.IsEmpty) return false;
+                current != pid || Area.IsEmpty) return false;
+            if (!Available(Window) && !((restoreNormal || restoreMax) && IsZoomed(Window) &&
+                IsWindowVisible(Window) && !IsIconic(Window))) return false;
             return MonitorFromPoint(new Point(Area.Left + Area.Width/2, Area.Top + Area.Height/2),0) != IntPtr.Zero;
         }
 
         internal bool Move()
         {
             Rect raw;
-            if (!Valid() || !GetWindowRect(Window, out raw)) return false;
+            if (!Valid())return false;
+            if (restoreNormal && IsZoomed(Window)) ShowWindow(Window,9);
+            if (restoreMax && IsZoomed(Window)) return true;
+            if (!GetWindowRect(Window, out raw)) return false;
             Rectangle frame = VisibleFrame(Window, raw.Bounds);
             int l = frame.Left - raw.Left, t = frame.Top - raw.Top;
             int r = raw.Right - frame.Right, b = raw.Bottom - frame.Bottom;
             // Re-evaluate after a monitor change, since the border may change with DPI.
             var target = keepGrip ? KeepGrip(Area,b) : Area;
-            if (frame == target) return true;
+            if (frame == target && !restoreMax) return true;
             if (Math.Max(Math.Max(Math.Abs(l),Math.Abs(t)), Math.Max(Math.Abs(r),Math.Abs(b))) > 64)
                 return false;
-            return SetWindowPos(Window, IntPtr.Zero, target.Left-l, target.Top-t,
-                target.Width+l+r, target.Height+t+b, 0x0014 | 0x0200 | 0x4000);
+            bool ok=SetWindowPos(Window, IntPtr.Zero, target.Left-l, target.Top-t,
+                target.Width+l+r, target.Height+t+b, 0x0014 | 0x0200 | (restoreMax ? 0U : 0x4000U));
+            if (ok && restoreMax)ShowWindow(Window,3);
+            return ok;
         }
     }
 }
@@ -111,10 +122,10 @@ internal sealed partial class DeskFit
         tray.ShowBalloonTip(2400, "DeskFit", message, ToolTipIcon.Info);
     }
 
-    void Place(IntPtr w, Rectangle from, Rectangle to, IntPtr other)
+    void Place(IntPtr w, Rectangle from, Rectangle to, IntPtr other, bool wasMaximized=false)
     {
         if (from.IsEmpty || to.IsEmpty) return;
-        var previous = new List<Native.Position> { new Native.Position(w,from) };
+        var previous = new List<Native.Position> { new Native.Position(w,from,false,false,wasMaximized) };
         var next = new List<Native.Position> { new Native.Position(w,to,true) };
         if (other != IntPtr.Zero)
         {

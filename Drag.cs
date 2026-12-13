@@ -63,6 +63,8 @@ internal sealed partial class DeskFit
     IntPtr Mouse(int code, IntPtr message, IntPtr data)
     {
         int msg = (int)message;
+        if (code >= 0 && !paused && MapMouse(msg,data))
+            return Native.CallNextHookEx(IntPtr.Zero, code, message, data);
         if (code >= 0 && !paused && msg == 0x20A && held && wheelReady &&
             options.Wheel && !Native.Pressed(options.Skip) && !Swapping())
         {
