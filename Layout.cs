@@ -4,14 +4,13 @@ using System.Drawing;
 
 internal static class Layout
 {
-    // A resize keeps an opposing edge fixed. A move can also change size
-    // when crossing displays with different scale factors.
-    internal static bool Enabled(IntPtr source, IntPtr destination, bool ctrl, bool shift)
+    internal static bool Enabled(IntPtr source, IntPtr destination, bool force, bool skip, bool auto = true)
     {
-        return !shift && source != IntPtr.Zero && destination != IntPtr.Zero &&
-               (source != destination || ctrl);
+        return !skip && source != IntPtr.Zero && destination != IntPtr.Zero &&
+               ((source != destination && auto) || force);
     }
 
+    // A resize keeps an opposing edge fixed, even when the cursor crosses screens.
     internal static bool Moved(Rectangle before, Rectangle after)
     {
         bool fixedX = before.Left == after.Left || before.Right == after.Right;
@@ -23,7 +22,7 @@ internal static class Layout
     // Sweep from each possible left edge. At each right edge, the union
     // of the occupied vertical intervals leaves the available gaps.
     internal static Rectangle Find(Rectangle work, List<Rectangle> blockers,
-        Point pointer, Size minimum)
+        Point pointer, Size minimum, List<Rectangle> options = null)
     {
         var lefts = new SortedSet<int> { work.Left };
         var rights = new SortedSet<int> { work.Right };
@@ -49,6 +48,7 @@ internal static class Layout
                 if (bottom - top >= minimum.Height)
                 {
                     var gap = Rectangle.FromLTRB(left, top, right, bottom);
+                    if (options != null) options.Add(gap);
                     long dx = Math.Max(0, Math.Max(left - pointer.X, pointer.X - right + 1));
                     long dy = Math.Max(0, Math.Max(top - pointer.Y, pointer.Y - bottom + 1));
                     long distance = dx * dx + dy * dy;
@@ -64,6 +64,26 @@ internal static class Layout
                 top = Math.Max(top, b.Bottom);
                 if (work.Bottom - top < minimum.Height) break;
             }
+        }
+        if (options != null)
+        {
+            // Retain maximal gaps only. The default choice is always first.
+            options.Sort((a,b) => ((long)b.Width*b.Height).CompareTo((long)a.Width*a.Height));
+            var ordered = new List<Rectangle>();
+            if (!best.IsEmpty) ordered.Add(best);
+            foreach (Rectangle candidate in options)
+            {
+                if (!ordered.Exists(r => r.Contains(candidate))) ordered.Add(candidate);
+            }
+            int mid = work.Left + work.Width / 2;
+            var left = Rectangle.FromLTRB(work.Left, work.Top, mid, work.Bottom);
+            var right = Rectangle.FromLTRB(mid, work.Top, work.Right, work.Bottom);
+            foreach (Rectangle preset in new[] { pointer.X < mid ? left : right,
+                                                 pointer.X < mid ? right : left, work })
+                if (preset.Width >= minimum.Width && preset.Height >= minimum.Height &&
+                    !ordered.Contains(preset)) ordered.Add(preset);
+            options.Clear();
+            options.AddRange(ordered);
         }
         return best;
     }

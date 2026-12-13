@@ -1,0 +1,230 @@
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+internal sealed class Preferences
+{
+    internal bool Auto = true, Wheel = true, Swap = true, Preview = true, Tabs = true;
+    internal int Fit = 17, Exchange = 18, Skip = 16, UndoKey = 'Z';
+    const string Config = @"Software\DeskFit";
+    const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    static string Command { get { return "\"" + Application.ExecutablePath + "\""; } }
+
+    internal static Preferences Load()
+    {
+        var p = new Preferences();
+        using (var key = Registry.CurrentUser.OpenSubKey(Config))
+        {
+            if (key == null) return p;
+            var flags = key.GetValue("Options") as byte[];
+            if (flags == null || flags.Length != 9) return p;
+            p.Auto = flags[0]!=0; p.Wheel = flags[1]!=0; p.Swap = flags[2]!=0;
+            p.Preview = flags[3]!=0; p.Tabs = flags[4]!=0;
+            var keys = new[] { flags[5], flags[6], flags[7] };
+            Array.Sort(keys);
+            if (keys[0]==16 && keys[1]==17 && keys[2]==18)
+            {
+                p.Fit = flags[5]; p.Exchange = flags[6]; p.Skip = flags[7];
+            }
+            if (flags[8]==0 || (flags[8]>='A' && flags[8]<='Z')) p.UndoKey = flags[8];
+        }
+        return p;
+    }
+
+    internal static bool Startup
+    {
+        get
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(Run))
+                return key != null && string.Equals(key.GetValue("DeskFit") as string, Command,
+                    StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    internal void Save(bool startup)
+    {
+        if (startup != Startup)
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(Run))
+            {
+                if (startup) key.SetValue("DeskFit", Command, RegistryValueKind.String);
+                else key.DeleteValue("DeskFit", false);
+            }
+        }
+        using (var key = Registry.CurrentUser.CreateSubKey(Config))
+            key.SetValue("Options", new byte[] { Convert.ToByte(Auto), Convert.ToByte(Wheel),
+                Convert.ToByte(Swap), Convert.ToByte(Preview), Convert.ToByte(Tabs),
+                (byte)Fit,(byte)Exchange,(byte)Skip,(byte)UndoKey });
+    }
+}
+
+internal sealed class UndoShortcut : NativeWindow, IDisposable
+{
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr hwnd,int id,uint modifiers,int key);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr hwnd,int id);
+    readonly Action restore;
+    internal bool Active { get; private set; }
+
+    internal UndoShortcut(Action action)
+    {
+        restore = action;
+        CreateHandle(new CreateParams { Parent = (IntPtr)(-3) });
+    }
+
+    internal void Set(int key)
+    {
+        if (Active) UnregisterHotKey(Handle,1);
+        Active = key != 0 && RegisterHotKey(Handle,1,0x4003,key); // Ctrl + Alt, no repeat
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x312 && m.WParam == (IntPtr)1) restore();
+        else base.WndProc(ref m);
+    }
+
+    public void Dispose()
+    {
+        Set(0);
+        DestroyHandle();
+    }
+}
+
+internal sealed partial class DeskFit
+{
+    Preferences options = Preferences.Load();
+    readonly UndoShortcut shortcut;
+    SettingsForm settings;
+
+    void ConfigureShortcut()
+    {
+        shortcut.Set(options.UndoKey);
+        undoItem.ShortcutKeyDisplayString = shortcut.Active ? "Ctrl+Alt+"+(char)options.UndoKey : "";
+    }
+
+    void OpenSettings()
+    {
+        if (settings != null) { settings.Activate(); return; }
+        settings = new SettingsForm(options,icon,delegate(Preferences next, bool startup) {
+            next.Save(startup);
+            options = next;
+            ConfigureShortcut();
+            if (options.UndoKey != 0 && !shortcut.Active)
+                Notice("ショートカットが使用中です。トレイの「元に戻す」も使えます。");
+        });
+        settings.FormClosed += delegate { settings = null; };
+        settings.Show();
+    }
+}
+
+internal sealed class SettingsForm : Form
+{
+    readonly CheckBox auto, wheel, swap, preview, tabs, startup;
+    readonly ComboBox fit, exchange, skip, undo;
+    readonly Action<Preferences,bool> save;
+    readonly Color accent = Color.FromArgb(0,104,107);
+    readonly Color ink = Color.FromArgb(19,48,68);
+    static readonly string[] Mods = { "Shift", "Ctrl", "Alt" };
+
+    internal SettingsForm(Preferences p, Icon icon, Action<Preferences,bool> apply)
+    {
+        save = apply;
+        SuspendLayout();
+        Text = "DeskFit の設定";
+        Icon = icon;
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = false;
+        BackColor = Color.White;
+        ForeColor = ink;
+        Font = new Font("Yu Gothic UI",10F);
+        AutoScaleDimensions = new SizeF(96,96);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(480,604);
+
+        var top = new Panel { Bounds = new Rectangle(0,0,480,66), BackColor = ink };
+        top.Controls.Add(new PictureBox { Image = icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom,
+            Bounds = new Rectangle(24,17,32,32) });
+        top.Controls.Add(new Label { Text="DeskFit", ForeColor=Color.White, AutoSize=true,
+            Location=new Point(67,15), Font=new Font("Segoe UI",17F,FontStyle.Bold) });
+        top.Controls.Add(new Label { Text="v1.2", ForeColor=Color.FromArgb(98,239,202),
+            TextAlign=ContentAlignment.MiddleRight, Bounds=new Rectangle(361,15,92,36) });
+        Controls.Add(top);
+
+        Heading("配置の動作",80);
+        auto = Tick("モニターをまたいだら自動で配置する",111,p.Auto);
+        tabs = Tick("ブラウザから切り離したタブも対象にする",141,p.Tabs);
+        preview = Tick("ドラッグ中に配置先を表示する",171,p.Preview);
+        wheel = Tick("ホイールで配置候補を切り替える",201,p.Wheel);
+        swap = Tick("別のウィンドウと位置・サイズを交換する",231,p.Swap);
+
+        Heading("キーの割り当て",278);
+        fit = Choice("空き領域に配置",312,Mods,p.Fit-16);
+        exchange = Choice("位置を交換",349,Mods,p.Exchange-16);
+        skip = Choice("配置をスキップ",386,Mods,p.Skip-16);
+        string[] keys = new string[27];
+        keys[0]="オフ";
+        for (int i=1;i<=26;i++) keys[i]="Ctrl + Alt + "+(char)('A'+i-1);
+        undo = Choice("元に戻す",423,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
+        startup = Tick("Windows へのサインイン時に DeskFit を起動する",478,Preferences.Startup);
+
+        var bottom = new Panel { Bounds=new Rectangle(0,528,480,76),BackColor=Color.FromArgb(241,246,248) };
+        var cancel = new Button { Text="キャンセル",DialogResult=DialogResult.Cancel,
+            Bounds=new Rectangle(229,19,108,38),BackColor=Color.White,FlatStyle=FlatStyle.Flat };
+        cancel.FlatAppearance.BorderColor=Color.FromArgb(182,201,212);
+        var ok = new Button { Text="保存",BackColor=accent,ForeColor=Color.White,
+            Bounds=new Rectangle(348,19,106,38),FlatStyle=FlatStyle.Flat };
+        ok.FlatAppearance.BorderSize=0;
+        ok.Click += SaveClick;
+        cancel.Click += delegate { Close(); };
+        bottom.Controls.AddRange(new Control[]{cancel,ok});
+        Controls.Add(bottom);
+        AcceptButton=ok;
+        CancelButton=cancel;
+        ResumeLayout(true);
+    }
+
+    void Heading(string text,int top)
+    {
+        Controls.Add(new Label { Text=text, ForeColor=accent, Font=new Font(Font,FontStyle.Bold),
+            Bounds=new Rectangle(23,top,400,26),TextAlign=ContentAlignment.MiddleLeft });
+    }
+
+    CheckBox Tick(string text,int top,bool value)
+    {
+        var box=new CheckBox { Text=text, Checked=value,Bounds=new Rectangle(27,top,432,27) };
+        Controls.Add(box);
+        return box;
+    }
+
+    ComboBox Choice(string label,int top,string[] values,int selected)
+    {
+        Controls.Add(new Label { Text=label,Bounds=new Rectangle(24,top,246,26),
+            TextAlign=ContentAlignment.MiddleLeft });
+        var box=new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList,Bounds=new Rectangle(280,top,173,27) };
+        box.Items.AddRange(values);
+        box.SelectedIndex=selected;
+        Controls.Add(box);
+        return box;
+    }
+
+    void SaveClick(object sender,EventArgs e)
+    {
+        int a=fit.SelectedIndex, b=exchange.SelectedIndex, c=skip.SelectedIndex;
+        if (a==b || b==c || a==c)
+        {
+            MessageBox.Show(this,"配置・交換・スキップには別々のキーを選んでください。",Text);
+            return;
+        }
+        try
+        {
+            save(new Preferences { Auto=auto.Checked, Tabs=tabs.Checked, Preview=preview.Checked,
+                Wheel=wheel.Checked, Swap=swap.Checked, Fit=a+16, Exchange=b+16, Skip=c+16,
+                UndoKey=undo.SelectedIndex==0 ? 0 : 'A'+undo.SelectedIndex-1 },startup.Checked);
+            Close();
+        }
+        catch (Exception ex) { MessageBox.Show(this,"設定を保存できませんでした。\n"+ex.Message,Text); }
+    }
+}

@@ -16,6 +16,11 @@ internal sealed partial class DeskFit
     Point start, drop;
     bool held;
     Native.BrowserDrag browser;
+    Rectangle sourceSlot;
+    IntPtr wheelMonitor, wheelWindow;
+    bool wheelReady, swap;
+    int steps, remainder;
+    List<Rectangle> choices;
 
     void StartInput()
     {
@@ -29,6 +34,7 @@ internal sealed partial class DeskFit
         }
         track.Tick += UpdatePreview;
         settle.Tick += Apply;
+        correction.Tick += CorrectFrames;
     }
 
     void ResetDrag()
@@ -38,13 +44,31 @@ internal sealed partial class DeskFit
         held = false;
         moving = pressedWindow = IntPtr.Zero;
         browser = null;
+        ClearWheel();
+        swap = false;
         overlay.Hide();
     }
 
-    // Observe button edges only. Keep layout calculations outside this callback.
+    void ClearWheel()
+    {
+        choices = null;
+        wheelMonitor = wheelWindow = IntPtr.Zero;
+        steps = remainder = 0;
+        wheelReady = false;
+    }
+
+    // Consume wheel input only during a confirmed window move, never a page drag.
     IntPtr Mouse(int code, IntPtr message, IntPtr data)
     {
         int msg = (int)message;
+        if (code >= 0 && !paused && msg == 0x20A && held && wheelReady &&
+            options.Wheel && !Native.Pressed(options.Skip) && !Swapping())
+        {
+            remainder -= Marshal.ReadInt16(data, 10);
+            steps += remainder / 120;
+            remainder %= 120;
+            return (IntPtr)1;
+        }
         if (code >= 0 && !paused && (msg == 0x201 || msg == 0x202 || msg == 0x204 || msg == 0x205))
         {
             int press = Native.GetSystemMetrics(23) == 0 ? 0x201 : 0x204;
@@ -52,11 +76,13 @@ internal sealed partial class DeskFit
             if (msg == press)
             {
                 ResetDrag();
+                correction.Stop();
                 held = true;
                 start = p;
                 origin = Native.MonitorFromPoint(p, 0);
                 pressedWindow = Native.GetAncestor(Native.WindowFromPoint(p), 2);
-                browser = Native.BrowserDrag.Begin(pressedWindow, p);
+                sourceSlot = Native.IsZoomed(pressedWindow) ? Rectangle.Empty : Native.Frame(pressedWindow);
+                browser = options.Tabs ? Native.BrowserDrag.Begin(pressedWindow, p) : null;
                 if (browser != null) track.Start();
             }
             else if (msg == press + 1 && held)
@@ -66,13 +92,23 @@ internal sealed partial class DeskFit
                 overlay.Hide();
                 drop = p;
                 destination = Native.MonitorFromPoint(p, 0);
+                if (destination != wheelMonitor) ClearWheel();
+                swap = Swapping();
                 if ((moving != IntPtr.Zero || browser != null) && Dragged(p) &&
-                    Layout.Enabled(origin, destination, Native.Pressed(0x11), Native.Pressed(0x10)))
+                    EnabledOn(destination))
                     settle.Start();
                 else ResetDrag();
             }
         }
         return Native.CallNextHookEx(IntPtr.Zero, code, message, data);
+    }
+
+    bool Swapping() { return options.Swap && Native.Pressed(options.Exchange); }
+
+    bool EnabledOn(IntPtr monitor)
+    {
+        return Layout.Enabled(origin, monitor, Swapping() || Native.Pressed(options.Fit) ||
+            steps != 0 || choices != null, Native.Pressed(options.Skip), options.Auto);
     }
 
     bool Dragged(Point p)
@@ -87,6 +123,7 @@ internal sealed partial class DeskFit
         {
             // Escape or a cancelled system move while the button is still down.
             moving = IntPtr.Zero;
+            ClearWheel();
             overlay.Hide();
             if (browser == null) track.Stop();
             return;
@@ -111,6 +148,20 @@ internal sealed partial class DeskFit
         return moving;
     }
 
+    Rectangle SelectGap(IntPtr w, IntPtr monitor, Point p)
+    {
+        if (choices == null && steps == 0) return Native.Plan(w, monitor, p, null);
+        if (choices == null)
+        {
+            choices = new List<Rectangle>();
+            Rectangle initial = Native.Plan(w, monitor, p, choices);
+            if (initial.IsEmpty && steps > 0) steps--;
+        }
+        int n = choices.Count;
+        if (n == 0) { ClearWheel(); return Rectangle.Empty; }
+        return choices[((steps % n) + n) % n];
+    }
+
     void UpdatePreview(object sender, EventArgs e)
     {
         Point p;
@@ -120,28 +171,55 @@ internal sealed partial class DeskFit
             return;
         }
         IntPtr monitor = Native.MonitorFromPoint(p, 0);
-        if (!Dragged(p) || !Layout.Enabled(origin, monitor, Native.Pressed(0x11), Native.Pressed(0x10)))
+        if (!Dragged(p) || Native.Pressed(options.Skip))
         {
+            ClearWheel();
             overlay.Hide();
             return;
         }
         IntPtr w = Target(p);
-        Rectangle outer;
-        Rectangle gap = w == IntPtr.Zero || Native.IsZoomed(w) ? Rectangle.Empty :
-            Native.Plan(w, monitor, p, out outer);
+        if (wheelMonitor != monitor || wheelWindow != w) ClearWheel();
+        wheelMonitor = monitor;
+        wheelWindow = w;
+        wheelReady = w != IntPtr.Zero && !Native.IsZoomed(w);
+        bool exchange = Swapping();
+        Rectangle gap = Rectangle.Empty;
+        if (wheelReady && EnabledOn(monitor))
+        {
+            if (exchange)
+            {
+                if (w == pressedWindow && !sourceSlot.IsEmpty)
+                    gap = Native.Frame(Native.Beneath(w,p));
+            }
+            else if (options.Preview || choices != null || steps != 0)
+                gap = SelectGap(w, monitor, p);
+        }
+        if (!options.Preview) gap = Rectangle.Empty;
         if (!held || paused || gap.IsEmpty) overlay.Hide();
-        else overlay.Display(gap);
+        else overlay.Display(gap, exchange);
     }
 
     void Apply(object sender, EventArgs e)
     {
         settle.Stop();
         IntPtr window = Target(drop);
-        ResetDrag();
-        if (window == IntPtr.Zero || Native.Pressed(1) || Native.Pressed(2) ||
-            !Native.CanMove(window) || Native.IsZoomed(window) || Native.IsIconic(window) ||
-            !Native.IsWindowVisible(window) || Native.MonitorFromPoint(drop, 0) != destination) return;
-        Native.Fit(window, destination, drop);
+        try
+        {
+            if (window == IntPtr.Zero || Native.Pressed(1) || Native.Pressed(2) ||
+                !Native.Available(window) || Native.MonitorFromPoint(drop, 0) != destination) return;
+            bool original = window == pressedWindow && !sourceSlot.IsEmpty;
+            if (swap)
+            {
+                if (!original) return;
+                IntPtr other = Native.Beneath(window, drop);
+                if (other != IntPtr.Zero) Place(window, sourceSlot, Native.Frame(other), other);
+                return;
+            }
+            if (wheelWindow != window) ClearWheel();
+            Rectangle choice = SelectGap(window, destination, drop);
+            if (!choice.IsEmpty) Place(window, original ? sourceSlot : Native.Frame(window), choice, IntPtr.Zero);
+        }
+        finally { ResetDrag(); }
     }
 }
 
@@ -169,8 +247,9 @@ internal sealed class Preview : Form
         }
     }
 
-    internal void Display(Rectangle area)
+    internal void Display(Rectangle area, bool exchange)
     {
+        BackColor = exchange ? Color.FromArgb(0, 188, 126) : Color.FromArgb(24, 131, 255);
         if (Visible && Bounds == area) return;
         Bounds = area;
         if (!Visible) Show();

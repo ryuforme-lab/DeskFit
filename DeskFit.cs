@@ -7,7 +7,7 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
 [assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,7 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.1");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.2");
                 return;
             }
             Application.EnableVisualStyles();
@@ -48,23 +48,29 @@ internal sealed partial class DeskFit : ApplicationContext
         hook = Native.SetWinEventHook(MoveStart, MoveEnd, IntPtr.Zero, callback, 0, 0, 2);
         if (hook == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         StartInput();
-        menu.Items.Add("DeskFit 1.1　｜　モニター間は自動配置").Enabled = false;
-        menu.Items.Add("同じ画面でも配置する　　Ctrl ＋ ドロップ").Enabled = false;
-        menu.Items.Add("配置をスキップ　　　　　Shift ＋ ドロップ").Enabled = false;
+        menu.Items.Add("DeskFit 1.2").Enabled = false;
+        menu.Items.Add("設定…", null, delegate { OpenSettings(); });
+        tray.DoubleClick += delegate { OpenSettings(); };
+        menu.Items.Add(undoItem);
+        undoItem.Click += delegate { Undo(); };
+        menu.Opening += delegate { undoItem.Enabled = history.Count != 0; };
+        shortcut = new UndoShortcut(Undo);
+        ConfigureShortcut();
         menu.Items.Add(new ToolStripSeparator());
         var pause = new ToolStripMenuItem("一時停止") { CheckOnClick = true };
         pause.CheckedChanged += delegate {
             paused = pause.Checked;
             ResetDrag();
-            tray.Text = paused ? "DeskFit 1.1　｜　一時停止中" : "DeskFit 1.1　｜　自動配置オン";
+            tray.Text = paused ? "DeskFit 1.2　｜　一時停止中" : "DeskFit 1.2　｜　ダブルクリックで設定";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.1　｜　自動配置オン";
+        tray.Text = "DeskFit 1.2　｜　ダブルクリックで設定";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
+        if (options.UndoKey != 0 && !shortcut.Active) Notice("元に戻すキーが使用中です。設定で変更できます。");
     }
 
     protected override void Dispose(bool disposing)
@@ -73,6 +79,9 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             Native.UnhookWinEvent(hook);
             Native.UnhookWindowsHookEx(mouseHook);
+            shortcut.Dispose();
+            correction.Dispose();
+            if (settings != null) settings.Dispose();
             track.Dispose();
             overlay.Dispose();
             settle.Dispose();
@@ -168,9 +177,8 @@ internal static partial class Native
         return blocks;
     }
 
-    internal static Rectangle Plan(IntPtr w, IntPtr monitor, Point drop, out Rectangle outer)
+    internal static Rectangle Plan(IntPtr w, IntPtr monitor, Point drop, List<Rectangle> choices)
     {
-        outer = Rectangle.Empty;
         var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
         Rect raw;
         if (!GetMonitorInfo(monitor, ref info) || !GetWindowRect(w, out raw)) return Rectangle.Empty;
@@ -192,17 +200,6 @@ internal static partial class Native
             return Rectangle.Empty;
         var minimum = new Size(Math.Max(240 * (int)dpi / 96, limit.MinTrack.X - l - r),
                                Math.Max(160 * (int)dpi / 96, limit.MinTrack.Y - t - b));
-        Rectangle gap = Layout.Find(work, Obstacles(w, work), drop, minimum);
-        if (!gap.IsEmpty) outer = new Rectangle(gap.Left - l, gap.Top - t, gap.Width + l + r, gap.Height + t + b);
-        return gap;
-    }
-
-    internal static bool Fit(IntPtr w, IntPtr monitor, Point drop)
-    {
-        Rectangle outer;
-        if (Plan(w, monitor, drop, out outer).IsEmpty) return false;
-        // Maintain activation, z-order and owner order. Avoid waiting on another process.
-        return SetWindowPos(w, IntPtr.Zero, outer.Left, outer.Top,
-            outer.Width, outer.Height, 0x0014 | 0x0200 | 0x4000);
+        return Layout.Find(work, Obstacles(w, work), drop, minimum, choices);
     }
 }
