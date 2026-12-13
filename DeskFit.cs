@@ -6,10 +6,10 @@ using System.Windows.Forms;
 using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
-[assembly: AssemblyDescription("モニター間で移動したウィンドウを空き領域に配置")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
-internal sealed class DeskFit : ApplicationContext
+internal sealed partial class DeskFit : ApplicationContext
 {
     [STAThread]
     static void Main()
@@ -19,7 +19,7 @@ internal sealed class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。タスクトレイから操作できます。", "DeskFit");
+                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.1");
                 return;
             }
             Application.EnableVisualStyles();
@@ -37,12 +37,9 @@ internal sealed class DeskFit : ApplicationContext
     readonly IntPtr hook;
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
-    readonly Timer settle = new Timer { Interval = 100 };
+    readonly Timer settle = new Timer { Interval = 120 };
     readonly Icon icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     bool paused;
-    IntPtr moving, origin, destination;
-    Rectangle before;
-    Point drop;
 
     DeskFit()
     {
@@ -50,28 +47,24 @@ internal sealed class DeskFit : ApplicationContext
         // WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
         hook = Native.SetWinEventHook(MoveStart, MoveEnd, IntPtr.Zero, callback, 0, 0, 2);
         if (hook == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
-        settle.Tick += Apply;
-        menu.Items.Add("DeskFit　｜　Shift を押しながら離すと調整しません").Enabled = false;
+        StartInput();
+        menu.Items.Add("DeskFit 1.1　｜　モニター間は自動配置").Enabled = false;
+        menu.Items.Add("同じ画面でも配置する　　Ctrl ＋ ドロップ").Enabled = false;
+        menu.Items.Add("配置をスキップ　　　　　Shift ＋ ドロップ").Enabled = false;
         menu.Items.Add(new ToolStripSeparator());
         var pause = new ToolStripMenuItem("一時停止") { CheckOnClick = true };
         pause.CheckedChanged += delegate {
             paused = pause.Checked;
             ResetDrag();
-            tray.Text = paused ? "DeskFit　｜　一時停止中" : "DeskFit　｜　自動配置オン";
+            tray.Text = paused ? "DeskFit 1.1　｜　一時停止中" : "DeskFit 1.1　｜　自動配置オン";
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
         menu.Items.Add(pause);
         menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit　｜　自動配置オン";
+        tray.Text = "DeskFit 1.1　｜　自動配置オン";
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
-    }
-
-    void ResetDrag()
-    {
-        settle.Stop();
-        moving = IntPtr.Zero;
     }
 
     protected override void Dispose(bool disposing)
@@ -79,6 +72,9 @@ internal sealed class DeskFit : ApplicationContext
         if (disposing)
         {
             Native.UnhookWinEvent(hook);
+            Native.UnhookWindowsHookEx(mouseHook);
+            track.Dispose();
+            overlay.Dispose();
             settle.Dispose();
             tray.Visible = false;
             tray.Dispose();
@@ -88,50 +84,9 @@ internal sealed class DeskFit : ApplicationContext
         base.Dispose(disposing);
     }
 
-    void OnMove(IntPtr h, uint type, IntPtr window, int obj, int child, uint thread, uint time)
-    {
-        if (paused || window == IntPtr.Zero) return;
-        Point cursor;
-        Native.Rect raw;
-        bool down = Native.Pressed(Native.GetSystemMetrics(23) != 0 ? 2 : 1); // SM_SWAPBUTTON
-        if (type == MoveStart)
-        {
-            ResetDrag();
-            if (!down || !Native.CanMove(window) || !Native.GetCursorPos(out cursor) ||
-                !Native.GetWindowRect(window, out raw)) return;
-            before = raw.Bounds;
-            origin = Native.MonitorFromPoint(cursor, 0);
-            moving = window;
-            return;
-        }
-        if (window != moving) return;
-        if (!Native.GetCursorPos(out drop) || !Native.GetWindowRect(window, out raw))
-        {
-            ResetDrag();
-            return;
-        }
-        destination = Native.MonitorFromPoint(drop, 0);
-        if (!Layout.ShouldFit(origin, destination, before, raw.Bounds, Native.Pressed(0x10), down))
-        {
-            ResetDrag();
-            return;
-        }
-        // Give the app time to handle its final WM_DPICHANGED and frame updates.
-        settle.Start();
-    }
-
-    void Apply(object sender, EventArgs e)
-    {
-        IntPtr window = moving;
-        ResetDrag();
-        if (window == IntPtr.Zero || Native.Pressed(1) || Native.Pressed(2) ||
-            !Native.CanMove(window) || Native.IsZoomed(window) || Native.IsIconic(window) ||
-            !Native.IsWindowVisible(window) || Native.MonitorFromPoint(drop, 0) != destination) return;
-        Native.Fit(window, destination, drop);
-    }
 }
 
-internal static class Native
+internal static partial class Native
 {
     [StructLayout(LayoutKind.Sequential)]
     internal struct Rect
@@ -213,33 +168,41 @@ internal static class Native
         return blocks;
     }
 
-    internal static bool Fit(IntPtr w, IntPtr monitor, Point drop)
+    internal static Rectangle Plan(IntPtr w, IntPtr monitor, Point drop, out Rectangle outer)
     {
+        outer = Rectangle.Empty;
         var info = new MonitorInfo { Size = Marshal.SizeOf(typeof(MonitorInfo)) };
         Rect raw;
-        if (!GetMonitorInfo(monitor, ref info) || !GetWindowRect(w, out raw)) return false;
+        if (!GetMonitorInfo(monitor, ref info) || !GetWindowRect(w, out raw)) return Rectangle.Empty;
         Rectangle work = info.Work.Bounds;
-        if (!raw.Bounds.IntersectsWith(work)) return false;
+        if (!raw.Bounds.IntersectsWith(work)) return Rectangle.Empty;
         Rectangle frame = VisibleFrame(w, raw.Bounds);
         // SetWindowPos includes the invisible DWM resizing borders.
         int l = frame.Left - raw.Left, t = frame.Top - raw.Top;
         int r = raw.Right - frame.Right, b = raw.Bottom - frame.Bottom;
         if (Math.Min(Math.Min(l, r), Math.Min(t, b)) < -1 ||
-            Math.Max(Math.Max(l, r), Math.Max(t, b)) > 64) return false;
+            Math.Max(Math.Max(l, r), Math.Max(t, b)) > 64) return Rectangle.Empty;
 
         uint dpi, dy;
         if (GetDpiForMonitor(monitor, 0, out dpi, out dy) != 0) dpi = 96;
         var limit = new MinMaxInfo();
         IntPtr result;
         // WM_GETMINMAXINFO, SMTO_ABORTIFHUNG | SMTO_BLOCK
-        if (SendMessageTimeout(w, 0x24, IntPtr.Zero, ref limit, 3, 100, out result) == IntPtr.Zero)
-            return false;
+        if (SendMessageTimeout(w, 0x24, IntPtr.Zero, ref limit, 3, 45, out result) == IntPtr.Zero)
+            return Rectangle.Empty;
         var minimum = new Size(Math.Max(240 * (int)dpi / 96, limit.MinTrack.X - l - r),
                                Math.Max(160 * (int)dpi / 96, limit.MinTrack.Y - t - b));
         Rectangle gap = Layout.Find(work, Obstacles(w, work), drop, minimum);
-        if (gap.IsEmpty) return false;
+        if (!gap.IsEmpty) outer = new Rectangle(gap.Left - l, gap.Top - t, gap.Width + l + r, gap.Height + t + b);
+        return gap;
+    }
+
+    internal static bool Fit(IntPtr w, IntPtr monitor, Point drop)
+    {
+        Rectangle outer;
+        if (Plan(w, monitor, drop, out outer).IsEmpty) return false;
         // Maintain activation, z-order and owner order. Avoid waiting on another process.
-        return SetWindowPos(w, IntPtr.Zero, gap.Left - l, gap.Top - t,
-            gap.Width + l + r, gap.Height + t + b, 0x0014 | 0x0200 | 0x4000);
+        return SetWindowPos(w, IntPtr.Zero, outer.Left, outer.Top,
+            outer.Width, outer.Height, 0x0014 | 0x0200 | 0x4000);
     }
 }

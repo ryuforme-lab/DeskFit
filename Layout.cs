@@ -6,11 +6,14 @@ internal static class Layout
 {
     // A resize keeps an opposing edge fixed. A move can also change size
     // when crossing displays with different scale factors.
-    internal static bool ShouldFit(IntPtr source, IntPtr destination, Rectangle before,
-        Rectangle after, bool shift, bool buttonDown)
+    internal static bool Enabled(IntPtr source, IntPtr destination, bool ctrl, bool shift)
     {
-        if (source == IntPtr.Zero || destination == IntPtr.Zero || source == destination ||
-            shift || buttonDown || before == after) return false;
+        return !shift && source != IntPtr.Zero && destination != IntPtr.Zero &&
+               (source != destination || ctrl);
+    }
+
+    internal static bool Moved(Rectangle before, Rectangle after)
+    {
         bool fixedX = before.Left == after.Left || before.Right == after.Right;
         bool fixedY = before.Top == after.Top || before.Bottom == after.Bottom;
         return !(fixedX && fixedY);
