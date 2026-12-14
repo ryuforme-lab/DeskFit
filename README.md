@@ -16,7 +16,7 @@ Staying on the same monitor? Open the [minimap](#use-the-minimap) and click a gr
 
 **Windows x64** · Tested on Windows 11 · English and Japanese
 
-1. Download `DeskFit-v1.5-win-x64.zip` from [Releases](https://github.com/ryuforme-lab/DeskFit/releases), extract it and run `DeskFit-v1.5.exe`. You can also [build it locally](#build-from-source). No installer is required. If an older copy is running, right-click its tray icon and choose **Exit** first.
+1. Open [Releases](https://github.com/ryuforme-lab/DeskFit/releases) and, under **Assets**, download `DeskFit-v1.5-win-x64.zip` (not **Source code (zip)**). Extract it and run `DeskFit-v1.5.exe`. You can also [build it locally](#build-from-source). No installer is required. If an older copy is running, right-click its tray icon and choose **Exit** first.
 2. Drag a resizable window by its title bar to a different display. A blue preview shows where it will land. Release to apply, or hold **Shift** as you release to keep the manual position.
 3. Double-click the tray icon to open settings. Right-click for **Undo**, **Pause** or **Exit**.
 
@@ -80,7 +80,7 @@ Click **Undo** on the minimap to undo a move. Keyboard modifiers are optional wh
 
 ## Privacy
 
-DeskFit uses a Windows mouse hook and window events to detect drags. It reads window positions, app names and icons for the minimap. When the map opens, DeskFit samples the area behind it at low resolution and blurs it in memory. It does not save that sample to disk or send it anywhere. There is no telemetry.
+DeskFit uses a Windows mouse hook and window events to detect drags. It reads window positions, app names and icons for the minimap. DeskFit samples the area behind the minimap and the linked-resize hint at low resolution and blurs it in memory. It does not save or transmit these samples. There is no telemetry.
 
 Settings are stored in `HKCU\Software\DeskFit`. Enabling launch at sign-in adds a `DeskFit` entry to the current user’s Windows Run key. Switch it off before moving or removing the executable.
 
