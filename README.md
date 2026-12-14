@@ -1,10 +1,12 @@
 # DeskFit
 
-**Drag a window to another monitor. Drop it in the space you have left.**
+**Fit windows into free space with just your mouse. No keyboard shortcuts to memorize.**
 
 [日本語版](README.ja.md) · [Releases](https://github.com/ryuforme-lab/DeskFit/releases) · [Build from source](#build-from-source)
 
-Keep your dashboard open on the left and chat in the upper right. Drag your notes over from a second display and release below chat. DeskFit sizes the notes to fill that gap and leaves both other windows in place. There are no zones to set up.
+Drag a window to another monitor and let go. DeskFit resizes it to fit the available space and leaves your other windows in place.
+
+Staying on the same monitor? Open the [minimap](#use-the-minimap) and click a green space to fill it, or click another window to swap positions and sizes.
 
 ![Two displays. Notes moves into the space below Messages without moving Dashboard or Messages.](docs/demo.gif)
 
@@ -55,6 +57,8 @@ You can also drag a rectangle on the map to choose an exact area. Click outside 
 Another way to open the minimap is to hold the right mouse button on an empty part of the title bar for 0.4 seconds. A short right-click keeps the app’s usual menu.
 
 ## Default controls
+
+Click **元に戻す** (Undo) on the minimap to undo a move. Keyboard modifiers are optional while dragging.
 
 | While moving a window | Result |
 | --- | --- |
