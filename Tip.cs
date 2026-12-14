@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 internal static partial class Native
@@ -28,23 +30,36 @@ internal static partial class Native
     }
 }
 
-// A small label that follows the pointer. It never takes focus or mouse input.
+// A small glass label that follows the pointer, in the style of the minimap.
+// It never takes focus or mouse input.
 internal sealed class Tip : Form
 {
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    struct Blend { public byte Op, Flags, Alpha, Format; }
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr item);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr item);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr dst, ref Point position,
+        ref Size size, IntPtr src, ref Point origin, int key, ref Blend blend, int flags);
+
     string label = "";
     Font font;
     int dpi;
+    Size pill;
+    Bitmap frost;
+    bool dark;
+    Point sampled;
 
     internal Tip()
     {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         AutoScaleMode = AutoScaleMode.None;
-        BackColor = Color.FromArgb(19, 48, 68);
-        Opacity = 0.94;
         ShowInTaskbar = false;
         TopMost = true;
-        DoubleBuffered = true;
     }
 
     protected override bool ShowWithoutActivation { get { return true; } }
@@ -61,6 +76,7 @@ internal sealed class Tip : Form
     internal void Display(string text, Point pointer)
     {
         int scale = Native.DpiAt(pointer);
+        bool redraw = false;
         if (font == null || scale != dpi)
         {
             if (font != null) font.Dispose();
@@ -68,56 +84,141 @@ internal sealed class Tip : Form
             font = new Font("Yu Gothic UI", 13F * dpi / 96, FontStyle.Regular, GraphicsUnit.Pixel);
             label = "";
         }
-        Size size = Size;
         if (text != label)
         {
             label = text;
-            Size measured = TextRenderer.MeasureText(label, font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
-            size = new Size(measured.Width + 20 * dpi / 96, measured.Height + 10 * dpi / 96);
+            using (var g = Graphics.FromHwnd(IntPtr.Zero))
+            {
+                SizeF measured = g.MeasureString(label, font, Int32.MaxValue, StringFormat.GenericTypographic);
+                pill = new Size((int)Math.Ceiling(measured.Width) + 30 * dpi / 96, (int)Math.Ceiling(measured.Height) + 13 * dpi / 96);
+            }
+            redraw = true;
         }
         // Below and to the right of the resize pointer, kept inside its monitor.
         Rectangle area = Screen.FromPoint(pointer).WorkingArea;
         int x = pointer.X + 14 * dpi / 96, y = pointer.Y + 22 * dpi / 96;
-        if (x + size.Width > area.Right) x = pointer.X - 14 * dpi / 96 - size.Width;
-        if (y + size.Height > area.Bottom) y = pointer.Y - 22 * dpi / 96 - size.Height;
-        var bounds = new Rectangle(Math.Max(area.Left, x), Math.Max(area.Top, y), size.Width, size.Height);
-        if (Bounds != bounds)
+        if (x + pill.Width > area.Right) x = pointer.X - 14 * dpi / 96 - pill.Width;
+        if (y + pill.Height > area.Bottom) y = pointer.Y - 22 * dpi / 96 - pill.Height;
+        var body = new Rectangle(Math.Max(area.Left, x), Math.Max(area.Top, y), pill.Width, pill.Height);
+        // The backdrop is a blurred sample of the screen behind the label. Take a new
+        // one as the label travels, so that it keeps matching what it floats over.
+        int reach = 24 * dpi / 96;
+        if (redraw || !Visible || Math.Abs(body.X - sampled.X) >= reach || Math.Abs(body.Y - sampled.Y) >= reach)
         {
-            bool resized = Size != bounds.Size;
-            Bounds = bounds;
-            if (resized)
-            {
-                int d = Math.Min(bounds.Height, 12 * dpi / 96);
-                using (var path = new GraphicsPath())
-                {
-                    path.AddArc(0, 0, d, d, 180, 90);
-                    path.AddArc(bounds.Width - d, 0, d, d, 270, 90);
-                    path.AddArc(bounds.Width - d, bounds.Height - d, d, d, 0, 90);
-                    path.AddArc(0, bounds.Height - d, d, d, 90, 90);
-                    path.CloseFigure();
-                    Region = new Region(path);
-                }
-                Invalidate();
-            }
+            if (frost != null) frost.Dispose();
+            frost = MiniMap.Frost(body, Math.Max(6, 8 * dpi / 96), out dark);
+            if (SystemInformation.HighContrast) dark = SystemColors.Window.GetBrightness() < 0.5f;
+            sampled = body.Location;
+            redraw = true;
         }
-        if (!Visible)
-        {
-            Show();
-            // Moving between different DPIs may have changed the suggested size.
-            if (Bounds != bounds) Bounds = bounds;
-        }
+        int margin = 7 * dpi / 96;
+        Rectangle bounds = Rectangle.Inflate(body, margin, margin);
+        if (redraw) Render(bounds, margin);
+        else if (Location != bounds.Location) Location = bounds.Location;
+        if (!Visible) Show();
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    // Per-pixel alpha gives the label smooth round ends and a soft shadow.
+    void Render(Rectangle bounds, int margin)
     {
-        if (font == null) return;
-        TextRenderer.DrawText(e.Graphics, label, font, ClientRectangle, Color.White,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+        float s = dpi / 96f;
+        using (var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format32bppPArgb))
+        {
+            using (var g = Graphics.FromImage(image))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                var body = new RectangleF(margin, margin, bounds.Width - 2 * margin, bounds.Height - 2 * margin);
+                float radius = body.Height / 2;
+                for (int i = 4; i > 0; i--)
+                {
+                    RectangleF shade = body;
+                    shade.Offset(0, i * s * .7f);
+                    shade.Inflate(i * s * .55f, i * s * .55f);
+                    using (var brush = new SolidBrush(Color.FromArgb(dark ? 15 : 10, 6, 26, 49)))
+                    using (var outline = MiniMap.Round(shade, radius + i * s * .55f)) g.FillPath(brush, outline);
+                }
+                using (var shape = MiniMap.Round(body, radius))
+                {
+                    var state = g.Save();
+                    g.SetClip(shape, CombineMode.Intersect);
+                    using (var back = new SolidBrush(dark ? Color.FromArgb(20, 41, 73) : Color.FromArgb(219, 231, 247)))
+                        g.FillRectangle(back, body);
+                    if (frost != null)
+                    {
+                        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                        using (var attr = new ImageAttributes())
+                        {
+                            attr.SetWrapMode(WrapMode.TileFlipXY);
+                            g.DrawImage(frost, Rectangle.Round(body), 0, 0, frost.Width, frost.Height, GraphicsUnit.Pixel, attr);
+                        }
+                    }
+                    using (var wash = new LinearGradientBrush(body,
+                        dark ? Color.FromArgb(166, 37, 49, 73) : Color.FromArgb(186, 247, 251, 255),
+                        dark ? Color.FromArgb(198, 19, 29, 52) : Color.FromArgb(194, 209, 224, 248), 68f))
+                        g.FillRectangle(wash, body);
+                    MiniMap.Glow(g, body.Left + body.Width * .08f, body.Top + body.Height * .3f, body.Width * .45f, body.Height * 1.5f,
+                        Color.FromArgb(dark ? 84 : 100, 84, 190, 255));
+                    MiniMap.Glow(g, body.Right - body.Width * .06f, body.Top + body.Height * .2f, body.Width * .42f, body.Height * 1.4f,
+                        Color.FromArgb(dark ? 72 : 86, 187, 146, 255));
+                    MiniMap.Glow(g, body.Left + body.Width * .5f, body.Bottom, body.Width * .4f, body.Height * .9f,
+                        Color.FromArgb(dark ? 46 : 70, 75, 231, 217));
+                    // The highlight along the top of the curved surface.
+                    MiniMap.Glow(g, body.Left + body.Width * .3f, body.Top, body.Width * .55f, body.Height * .62f,
+                        Color.FromArgb(dark ? 44 : 96, 255, 255, 255));
+                    g.Restore(state);
+                }
+                float line = Math.Max(1f, s);
+                RectangleF rim = body;
+                rim.Inflate(-line / 2, -line / 2);
+                int strength = dark ? 170 : 235;
+                using (var edge = MiniMap.Round(rim, radius))
+                using (var light = new LinearGradientBrush(rim, Color.White, Color.White, 64f))
+                {
+                    light.InterpolationColors = new ColorBlend {
+                        Positions = new[] { 0f, .28f, .56f, .78f, 1f },
+                        Colors = new[] { Color.FromArgb(strength, Color.White), Color.FromArgb(strength / 3, Color.White),
+                            Color.FromArgb(strength / 8, Color.White), Color.FromArgb(strength / 2, Color.White),
+                            Color.FromArgb(strength, Color.White) } };
+                    using (var pen = new Pen(light, line * 1.25f)) g.DrawPath(pen, edge);
+                }
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                using (var style = (StringFormat)StringFormat.GenericTypographic.Clone())
+                using (var ink = new SolidBrush(dark ? Color.FromArgb(250, 252, 255) : Color.FromArgb(16, 36, 59)))
+                {
+                    style.Alignment = StringAlignment.Center;
+                    style.LineAlignment = StringAlignment.Center;
+                    style.FormatFlags = StringFormatFlags.NoWrap;
+                    g.DrawString(label, font, ink, body, style);
+                }
+            }
+            Bounds = bounds;
+            IntPtr screen = GetDC(IntPtr.Zero), memory = CreateCompatibleDC(screen);
+            IntPtr bitmap = image.GetHbitmap(Color.FromArgb(0)), previous = SelectObject(memory, bitmap);
+            try
+            {
+                Point position = bounds.Location, origin = Point.Empty;
+                Size size = bounds.Size;
+                var blend = new Blend { Op = 0, Flags = 0, Alpha = 255, Format = 1 }; // AC_SRC_OVER, AC_SRC_ALPHA
+                UpdateLayeredWindow(Handle, screen, ref position, ref size, memory, ref origin, 0, ref blend, 2);
+            }
+            finally
+            {
+                SelectObject(memory, previous);
+                DeleteObject(bitmap);
+                DeleteDC(memory);
+                ReleaseDC(IntPtr.Zero, screen);
+            }
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && font != null) font.Dispose();
+        if (disposing)
+        {
+            if (font != null) font.Dispose();
+            if (frost != null) frost.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

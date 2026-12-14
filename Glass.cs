@@ -20,13 +20,13 @@ internal sealed partial class MiniMap
     static readonly Color Snow=Color.White, Ocean=Color.FromArgb(20,41,73);
     static readonly Color Blue=Color.FromArgb(17,117,253), Mint=Color.FromArgb(19,193,143);
     static readonly Color Amber=Color.FromArgb(253,142,21);
-    static Color Tint(Color color,int alpha) { return Color.FromArgb(alpha,color); }
+    internal static Color Tint(Color color,int alpha) { return Color.FromArgb(alpha,color); }
 
     // Downsample directly into a thumbnail. Never retain full-size desktop pixels.
-    Bitmap FrostedSample(Rectangle area)
+    internal static Bitmap Frost(Rectangle area,int step,out bool dim)
     {
+        dim=false;
         if(SystemInformation.HighContrast)return null;
-        int step=Math.Max(10,U(14));
         int w=Math.Max(3,area.Width/step),h=Math.Max(3,area.Height/step);
         IntPtr desktop=GetDC(IntPtr.Zero);
         if(desktop==IntPtr.Zero)return null;
@@ -75,12 +75,12 @@ internal sealed partial class MiniMap
                 luminance+=c.R*21+c.G*72+c.B*7;
                 image.SetPixel(x,y,c);
             }
-            dark=luminance<13600L*w*h;
+            dim=luminance<13600L*w*h;
             return image;
         }
     }
 
-    static GraphicsPath Round(RectangleF r,float radius)
+    internal static GraphicsPath Round(RectangleF r,float radius)
     {
         var p=new GraphicsPath();
         float d=Math.Min(radius*2,Math.Min(r.Width,r.Height));
@@ -97,7 +97,7 @@ internal sealed partial class MiniMap
     {
         base.OnLoad(e);
         using(var curve=Round(ClientRectangle,U(28)))Region=new Region(curve);
-        frost=FrostedSample(RectangleToScreen(ClientRectangle));
+        frost=Frost(RectangleToScreen(ClientRectangle),Math.Max(10,U(14)),out dark);
         if(SystemInformation.HighContrast)dark=SystemColors.Window.GetBrightness()<0.5f;
         ink=dark?Color.FromArgb(250,252,255):Color.FromArgb(16,36,59);
         muted=dark?Color.FromArgb(220,233,250):Color.FromArgb(48,70,97);
@@ -109,7 +109,7 @@ internal sealed partial class MiniMap
         if(surface!=null)surface.Dispose();
     }
 
-    static void Glow(Graphics g,float x,float y,float rx,float ry,Color color)
+    internal static void Glow(Graphics g,float x,float y,float rx,float ry,Color color)
     {
         using(var path=new GraphicsPath())
         {
