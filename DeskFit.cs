@@ -188,7 +188,14 @@ internal static partial class Native
 
     internal static List<Rectangle> Obstacles(IntPtr target, Rectangle work)
     {
+        bool maximizedBackground;
+        return Obstacles(target, work, out maximizedBackground);
+    }
+
+    static List<Rectangle> Obstacles(IntPtr target, Rectangle work, out bool maximizedBackground)
+    {
         var blocks = new List<Rectangle>();
+        bool maximized = false;
         IntPtr shell = GetShellWindow();
         // Top to bottom. Windows behind a maximized background do not occupy a gap.
         EnumWindows(delegate(IntPtr w, IntPtr unused) {
@@ -202,10 +209,15 @@ internal static partial class Native
             if (r.Width <= 0 || r.Height <= 0) return true;
             // Compare the outer rectangle: a full-size window keeps its grips on screen.
             if (raw.Left <= work.Left + 2 && raw.Right >= work.Right - 2 && r.Top <= work.Top + 2 &&
-                raw.Bottom >= work.Bottom - 2) return false;
+                raw.Bottom >= work.Bottom - 2)
+            {
+                maximized = IsZoomed(w);
+                return false;
+            }
             blocks.Add(r);
             return true;
         }, IntPtr.Zero);
+        maximizedBackground = maximized;
         return blocks;
     }
 
@@ -235,6 +247,8 @@ internal static partial class Native
         // The resize hit zones can be entirely outside the visible DWM frame.
         // Keep them above the taskbar and inside the desktop, including in previews.
         work = KeepGrip(work, l, r, b);
-        return Layout.Find(work, Obstacles(w, work), drop, minimum, choices, spacing);
+        bool maximizedBackground;
+        var blockers = Obstacles(w, work, out maximizedBackground);
+        return Layout.PlanDrop(work, blockers, drop, minimum, choices, spacing, frame, maximizedBackground);
     }
 }

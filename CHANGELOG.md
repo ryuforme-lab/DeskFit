@@ -11,6 +11,9 @@
 - Pointing at an edge that a neighbor will follow now shows a small hint next to the pointer, including which key resizes only that window (Shift by default). Turn it off in Settings.
 - 隣の窓が連動する境界にカーソルを合わせると、その窓だけを動かすキー（初期設定はShift）を含むヒントをカーソルのそばに表示します。設定でオフにできます。
 
+- When the only window behind the drop is maximized, DeskFit keeps the size of the moved window unless it needs to fit on screen. Scroll during the drag to choose a half or the full work area.
+- 移動先に最大化した窓しかないときは、はみ出さない範囲で移動した窓のサイズを維持します。ドラッグ中にホイールを回すと、半分や作業領域いっぱいの配置も選べます。
+
 ## Earlier versions / これまでの変更
 
 | Version | English | 日本語 |

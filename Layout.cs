@@ -18,6 +18,31 @@ internal static class Layout
         return !(fixedX && fixedY);
     }
 
+    internal static Rectangle PlanDrop(Rectangle work, List<Rectangle> blockers,
+        Point pointer, Size minimum, List<Rectangle> options, int spacing,
+        Rectangle frame, bool maximizedBackground)
+    {
+        if (!maximizedBackground || blockers.Count != 0 || work.IsEmpty || frame.IsEmpty)
+            return Find(work, blockers, pointer, minimum, options, spacing);
+
+        // Use the size Windows has already chosen on the target display (including DPI).
+        int width = Math.Min(frame.Width, work.Width);
+        int height = Math.Min(frame.Height, work.Height);
+        var position = new Rectangle(
+            Math.Max(work.Left, Math.Min(frame.Left, work.Right - width)),
+            Math.Max(work.Top, Math.Min(frame.Top, work.Bottom - height)), width, height);
+        if (options != null)
+        {
+            Find(work, blockers, pointer, minimum, options, spacing);
+            bool fullSizeOffered = options.Remove(work);
+            options.Remove(position);
+            options.Insert(0, position);
+            if (fullSizeOffered && work != position) options.Add(work);
+        }
+        return position;
+    }
+
+
     // All blockers have already been clipped to the destination work area.
     // Sweep from each possible left edge. At each right edge, the union
     // of the occupied vertical intervals leaves the available gaps.
