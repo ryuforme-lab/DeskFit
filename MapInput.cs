@@ -90,6 +90,18 @@ internal static partial class Native
                     if(Root(p)!=w || !Caption(w,p)) { free=false; break; }
                 if(free)return new Rectangle(x,y,size,size);
             }
+            // A standard caption at 100% is exactly as tall as the button, so the
+            // fixed offsets above miss it. Measure the draggable span in this column.
+            int top=center.Y,bottom=center.Y,limit=box.Top+Scale(w,58);
+            while(top-1>=box.Top && Caption(w,new Point(center.X,top-1)))top--;
+            while(bottom+1<limit && Caption(w,new Point(center.X,bottom+1)))bottom++;
+            int room=bottom-top+1,fit=Math.Min(size,room);
+            if(fit<Scale(w,16))continue;
+            int fitY=top+(room-fit)/2;
+            bool clear=true;
+            foreach(var corner in new[]{new Point(x,fitY),new Point(x+fit-1,fitY),new Point(x,fitY+fit-1),new Point(x+fit-1,fitY+fit-1)})
+                if(Root(corner)!=w || !Caption(w,corner)) { clear=false; break; }
+            if(clear)return new Rectangle(x,fitY,fit,fit);
         }
         return Rectangle.Empty;
     }

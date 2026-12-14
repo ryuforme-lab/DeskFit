@@ -4,6 +4,8 @@
 
 - DeskFit now follows the Windows display language. It uses Japanese for Japanese Windows and English otherwise. Pick **Auto / 自動**, **日本語** or **English** in Settings and save to switch without restarting. Existing placement and shortcut preferences carry over.
 - Windowsの表示言語が日本語なら日本語、それ以外なら英語で起動します。設定の「Language / 言語」で自動・日本語・英語を選んで保存すると、再起動せずに切り替えられます。以前の配置設定とキー割り当ても引き継ぎます。
+- Fixed the title-bar button not appearing on windows with a standard title bar on 100% displays.
+- 表示倍率100%の画面で、標準的なタイトルバーの窓にボタンが表示されない問題を修正しました。
 
 ## Earlier versions / これまでの変更
 
