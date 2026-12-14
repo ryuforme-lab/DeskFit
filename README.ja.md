@@ -94,6 +94,10 @@ DeskFitはWindowsのマウスフックとウィンドウのイベントでドラ
 
 `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` にある.NET FrameworkのC#コンパイラを使い、同じフォルダに `DeskFit-v1.5.exe` を作成します。NuGetの復元は不要です。
 
+## 開発について
+
+DeskFitは、AIコーディングアシスタントのOpenAI CodexとAnthropicのClaudeを使って開発しました。どちらが関わったかは、各コミットの `Co-authored-by` 行で確認できます。
+
 ## ライセンス
 
 DeskFitは[MITライセンス](LICENSE)で配布しています。

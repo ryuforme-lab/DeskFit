@@ -94,6 +94,10 @@ On 64-bit Windows, run the following from the repository root in PowerShell.
 
 The script uses the 64-bit .NET Framework C# compiler under `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` and writes `DeskFit-v1.5.exe` in the same folder. No NuGet restore is needed.
 
+## How it was made
+
+DeskFit was written with the help of AI coding assistants: OpenAI Codex and Anthropic’s Claude. The `Co-authored-by` line on each commit shows which one worked on it.
+
 ## License
 
 DeskFit is available under the [MIT License](LICENSE).
