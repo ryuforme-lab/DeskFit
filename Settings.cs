@@ -19,7 +19,7 @@ internal static class Ui
 internal sealed class Preferences
 {
     internal bool Auto = true, Wheel = true, Swap = true, Preview = true, Tabs = true;
-    internal bool Linked = true, Fill;
+    internal bool Linked = true, Fill, Tips = true;
     internal int Gap;
     internal bool HoldMenu = true, MapButton = true, ButtonLeft;
     internal int ButtonOpacity = 85;
@@ -37,6 +37,8 @@ internal sealed class Preferences
             if (key == null) return p;
             var lang = key.GetValue("Language");
             if (lang is int && (int)lang >= 0 && (int)lang <= 2) p.Language = (int)lang;
+            var hint = key.GetValue("ResizeHint");
+            if (hint is int) p.Tips = (int)hint != 0;
             var flags = key.GetValue("Options") as byte[];
             if (flags == null || (flags.Length != 9 && flags.Length != 12 && flags.Length != 16)) return p;
             if (flags.Length == 16)
@@ -88,6 +90,7 @@ internal sealed class Preferences
         using (var key = Registry.CurrentUser.CreateSubKey(Config))
         {
             key.SetValue("Language", Language, RegistryValueKind.DWord);
+            key.SetValue("ResizeHint", Tips ? 1 : 0, RegistryValueKind.DWord);
             key.SetValue("Options", new byte[] { Convert.ToByte(Auto), Convert.ToByte(Wheel),
                 Convert.ToByte(Swap), Convert.ToByte(Preview), Convert.ToByte(Tabs),
                 (byte)Fit,(byte)Exchange,(byte)Skip,(byte)UndoKey,
@@ -161,7 +164,7 @@ internal sealed partial class DeskFit
 
 internal sealed class SettingsForm : Form
 {
-    readonly CheckBox auto, wheel, swap, preview, tabs, startup, linked, fill;
+    readonly CheckBox auto, wheel, swap, preview, tabs, startup, linked, fill, tips;
     readonly NumericUpDown gap;
     readonly CheckBox holdMenu, mapButton;
     readonly ComboBox buttonSide;
@@ -186,7 +189,7 @@ internal sealed class SettingsForm : Form
         Font = new Font("Yu Gothic UI",10F);
         AutoScaleDimensions = new SizeF(96,96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(480,708);
+        ClientSize = new Size(480,738);
 
         var top = new Panel { Bounds = new Rectangle(0,0,480,66), BackColor = ink };
         top.Controls.Add(new PictureBox { Image = icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom,
@@ -207,21 +210,22 @@ internal sealed class SettingsForm : Form
         Heading(Ui.T("隣り合うウィンドウ","Adjacent windows"),270);
         linked = Tick(Ui.T("境界をドラッグすると隣の窓もリサイズする","Resize both windows when dragging a shared edge"),300,p.Linked);
         fill = Tick(Ui.T("窓を閉じたときに隣の窓で隙間を埋める","Fill gaps with adjacent windows when a window closes"),330,p.Fill);
+        tips = Tick(Ui.T("連動リサイズ中に操作のヒントを表示する","Show a hint while resizing linked windows"),360,p.Tips);
         Controls.Add(new Label { Text=Ui.T("ウィンドウ間の余白（0～30 px）","Gap between windows (0–30 px)"),
-            Bounds=new Rectangle(24,365,295,27), TextAlign=ContentAlignment.MiddleLeft });
+            Bounds=new Rectangle(24,395,295,27), TextAlign=ContentAlignment.MiddleLeft });
         gap = new NumericUpDown { Maximum=30, Value=p.Gap, TextAlign=HorizontalAlignment.Right,
-            Bounds=new Rectangle(345,366,80,28) };
+            Bounds=new Rectangle(345,396,80,28) };
         Controls.Add(gap);
-        Controls.Add(new Label { Text="px",Bounds=new Rectangle(429,365,34,27),TextAlign=ContentAlignment.MiddleLeft });
-        Heading(Ui.T("キーの割り当て","Key assignments"),404);
-        fit = Choice(Ui.T("空き領域に配置","Place in free space"),436,Mods,p.Fit-16);
-        exchange = Choice(Ui.T("位置を交換","Swap positions"),471,Mods,p.Exchange-16);
-        skip = Choice(Ui.T("配置をスキップ","Skip placement"),506,Mods,p.Skip-16);
+        Controls.Add(new Label { Text="px",Bounds=new Rectangle(429,395,34,27),TextAlign=ContentAlignment.MiddleLeft });
+        Heading(Ui.T("キーの割り当て","Key assignments"),434);
+        fit = Choice(Ui.T("空き領域に配置","Place in free space"),466,Mods,p.Fit-16);
+        exchange = Choice(Ui.T("位置を交換","Swap positions"),501,Mods,p.Exchange-16);
+        skip = Choice(Ui.T("配置をスキップ","Skip placement"),536,Mods,p.Skip-16);
         string[] keys = new string[27];
         keys[0]=Ui.T("オフ","Off");
         for (int i=1;i<=26;i++) keys[i]="Ctrl + Alt + "+(char)('A'+i-1);
-        undo = Choice(Ui.T("元に戻す","Undo"),541,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
-        startup = Tick(Ui.T("Windows へのサインイン時に DeskFit を起動する","Start DeskFit when I sign in to Windows"),587,Preferences.Startup);
+        undo = Choice(Ui.T("元に戻す","Undo"),571,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
+        startup = Tick(Ui.T("Windows へのサインイン時に DeskFit を起動する","Start DeskFit when I sign in to Windows"),617,Preferences.Startup);
 
         var general = new System.Collections.Generic.List<Control>();
         foreach(Control item in Controls) if(item!=top) general.Add(item);
@@ -250,7 +254,7 @@ internal sealed class SettingsForm : Form
             foreach(var item in mapControls) item.Visible=mapPage;
             page.Text=mapPage ? Ui.T("基本設定に戻る","Back to general") : Ui.T("ミニマップ設定","Minimap settings");
         };
-        var bottom = new Panel { Bounds=new Rectangle(0,632,480,76),BackColor=Color.FromArgb(241,246,248) };
+        var bottom = new Panel { Bounds=new Rectangle(0,662,480,76),BackColor=Color.FromArgb(241,246,248) };
         var cancel = new Button { Text=Ui.T("キャンセル","Cancel"),DialogResult=DialogResult.Cancel,
             Bounds=new Rectangle(229,19,108,38),BackColor=Color.White,FlatStyle=FlatStyle.Flat };
         cancel.FlatAppearance.BorderColor=Color.FromArgb(182,201,212);
@@ -307,7 +311,7 @@ internal sealed class SettingsForm : Form
             save(new Preferences { Auto=auto.Checked, Tabs=tabs.Checked, Preview=preview.Checked,
                 HoldMenu=holdMenu.Checked, MapButton=mapButton.Checked, ButtonLeft=buttonSide.SelectedIndex==1,
                 ButtonOpacity=(int)opacity.Value, Language=language.SelectedIndex,
-                Linked=linked.Checked, Fill=fill.Checked, Gap=(int)gap.Value,
+                Linked=linked.Checked, Fill=fill.Checked, Tips=tips.Checked, Gap=(int)gap.Value,
                 Wheel=wheel.Checked, Swap=swap.Checked, Fit=a+16, Exchange=b+16, Skip=c+16,
                 UndoKey=undo.SelectedIndex==0 ? 0 : 'A'+undo.SelectedIndex-1 },startup.Checked);
             Close();

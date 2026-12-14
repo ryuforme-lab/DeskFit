@@ -49,6 +49,7 @@ internal sealed partial class DeskFit
         ClearWheel();
         swap = false;
         overlay.Hide();
+        tip.Hide();
     }
 
     void ClearWheel()
@@ -94,6 +95,7 @@ internal sealed partial class DeskFit
                 held = false;
                 track.Stop();
                 overlay.Hide();
+                tip.Hide();
                 drop = p;
                 destination = Native.MonitorFromPoint(p, 0);
                 if (destination != wheelMonitor) ClearWheel();
@@ -132,6 +134,7 @@ internal sealed partial class DeskFit
             moving = IntPtr.Zero;
             ClearWheel();
             overlay.Hide();
+            tip.Hide();
             if (browser == null) track.Stop();
             return;
         }
@@ -184,14 +187,17 @@ internal sealed partial class DeskFit
             RestoreLinks();
             ClearWheel();
             overlay.Hide();
+            tip.Hide();
             return;
         }
         if (UpdateLinks(false))
         {
             ClearWheel();
             overlay.Hide();
+            if (links != null) ShowLinkTip(p); else tip.Hide();
             return;
         }
+        tip.Hide();
         IntPtr w = Target(p);
         if (wheelMonitor != monitor || wheelWindow != w) ClearWheel();
         wheelMonitor = monitor;
