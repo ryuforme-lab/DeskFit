@@ -130,7 +130,7 @@ internal static partial class Native
             var bounds=VisibleFrame(w,raw.Bounds);
             var clipped=Rectangle.Intersect(bounds,work);
             if(clipped.IsEmpty || clipped.Width<3 || clipped.Height<3)return true;
-            if(clipped.Width>=work.Width-2 && clipped.Top<=work.Top+2 && raw.Bottom>=work.Bottom-2)return false;
+            if(raw.Left<=work.Left+2 && raw.Right>=work.Right-2 && clipped.Top<=work.Top+2 && raw.Bottom>=work.Bottom-2)return false;
             if(!result.Exists(t=>t.Area.Contains(clipped))) result.Add(new Position(w,bounds));
             return true;
         },IntPtr.Zero);

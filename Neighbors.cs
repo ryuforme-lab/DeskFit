@@ -98,7 +98,7 @@ internal static partial class Native
                 !GetWindowRect(w,out raw) || !raw.Bounds.IntersectsWith(work) ||
                 (DwmGetWindowAttribute(w,14,out hidden,4)==0 && hidden!=0)) return true;
             Rectangle box=VisibleFrame(w,raw.Bounds);
-            if (box.Width>=work.Width-2 && box.Left<=work.Left+2 && box.Right>=work.Right-2 &&
+            if (raw.Left<=work.Left+2 && raw.Right>=work.Right-2 &&
                 box.Top<=work.Top+2 && raw.Bottom>=work.Bottom-2) return false;
             if (IsTile(w,work,box) && !occupied.Exists(r=>r.IntersectsWith(Rectangle.Inflate(box,-2,-2))))
                 list.Add(new Position(w,box));

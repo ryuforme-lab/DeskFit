@@ -23,12 +23,38 @@ internal static partial class Native
 
     internal static Rectangle KeepGrip(Rectangle area, int border)
     {
-        if (area.IsEmpty || border <= 0 || border > 64) return area;
-        int edge = Screen.FromRectangle(area).WorkingArea.Bottom;
-        int room = edge - area.Bottom;
-        if (room >= 0 && room < border && area.Height > border)
-            area.Height -= border - room;
-        return area;
+        return KeepGrip(area, border, border, border);
+    }
+
+    // The resize grips lie outside the visible frame. Keep them where the pointer
+    // can reach: above the taskbar, and inside the desktop on a side that has no
+    // neighbouring monitor.
+    internal static Rectangle KeepGrip(Rectangle area, int left, int right, int bottom)
+    {
+        if (area.IsEmpty) return area;
+        Screen screen = Screen.FromRectangle(area);
+        Rectangle work = screen.WorkingArea, full = screen.Bounds;
+        if (bottom > 0 && bottom <= 64)
+        {
+            int room = work.Bottom - area.Bottom;
+            if (room >= 0 && room < bottom && area.Height > bottom)
+                area.Height -= bottom - room;
+        }
+        int l = area.Left, r = area.Right, middle = area.Top + area.Height / 2;
+        if (left > 0 && left <= 64)
+        {
+            int room = l - work.Left;
+            if (room >= 0 && room < left && (work.Left > full.Left ||
+                MonitorFromPoint(new Point(full.Left - 1, middle), 0) == IntPtr.Zero)) l += left - room;
+        }
+        if (right > 0 && right <= 64)
+        {
+            int room = work.Right - r;
+            if (room >= 0 && room < right && (work.Right < full.Right ||
+                MonitorFromPoint(new Point(full.Right, middle), 0) == IntPtr.Zero)) r -= right - room;
+        }
+        if (r - l <= left + right) return area;
+        return Rectangle.FromLTRB(l, area.Top, r, area.Bottom);
     }
 
     internal static Rectangle SwapPreview(IntPtr w, Point p)
@@ -98,7 +124,7 @@ internal static partial class Native
             int l = frame.Left - raw.Left, t = frame.Top - raw.Top;
             int r = raw.Right - frame.Right, b = raw.Bottom - frame.Bottom;
             // Re-evaluate after a monitor change, since the border may change with DPI.
-            var target = keepGrip ? KeepGrip(Area,b) : Area;
+            var target = keepGrip ? KeepGrip(Area,l,r,b) : Area;
             if (frame == target && !restoreMax) return true;
             if (Math.Max(Math.Max(Math.Abs(l),Math.Abs(t)), Math.Max(Math.Abs(r),Math.Abs(b))) > 64)
                 return false;

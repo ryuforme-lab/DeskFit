@@ -6,6 +6,8 @@
 - Windowsの表示言語が日本語なら日本語、それ以外なら英語で起動します。設定の「Language / 言語」で自動・日本語・英語を選んで保存すると、再起動せずに切り替えられます。以前の配置設定とキー割り当ても引き継ぎます。
 - Fixed the title-bar button not appearing on windows with a standard title bar on 100% displays.
 - 表示倍率100%の画面で、標準的なタイトルバーの窓にボタンが表示されない問題を修正しました。
+- Fixed windows placed against the outer edge of the desktop having no left or right resize grip. DeskFit now leaves the same narrow margin there as it does above the taskbar.
+- デスクトップの外周に接して配置した窓の左右がつかめない問題を修正しました。タスクバーの上と同じ幅のすき間を空けます。
 
 ## Earlier versions / これまでの変更
 

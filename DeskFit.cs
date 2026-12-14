@@ -198,7 +198,8 @@ internal static partial class Native
             if (!GetWindowRect(w, out raw) || !work.IntersectsWith(raw.Bounds)) return true;
             Rectangle r = Rectangle.Intersect(work, VisibleFrame(w, raw.Bounds));
             if (r.Width <= 0 || r.Height <= 0) return true;
-            if (r.Width >= work.Width - 2 && r.Top <= work.Top + 2 &&
+            // Compare the outer rectangle: a full-size window keeps its grips on screen.
+            if (raw.Left <= work.Left + 2 && raw.Right >= work.Right - 2 && r.Top <= work.Top + 2 &&
                 raw.Bottom >= work.Bottom - 2) return false;
             blocks.Add(r);
             return true;
@@ -229,9 +230,9 @@ internal static partial class Native
             return Rectangle.Empty;
         var minimum = new Size(Math.Max(240 * (int)dpi / 96, limit.MinTrack.X - l - r),
                                Math.Max(160 * (int)dpi / 96, limit.MinTrack.Y - t - b));
-        // The bottom resize hit zone can be entirely outside the visible DWM frame.
-        // Keep the actual window bottom above the taskbar, including in previews.
-        work.Height -= Math.Max(0,b);
+        // The resize hit zones can be entirely outside the visible DWM frame.
+        // Keep them above the taskbar and inside the desktop, including in previews.
+        work = KeepGrip(work, l, r, b);
         return Layout.Find(work, Obstacles(w, work), drop, minimum, choices, spacing);
     }
 }
