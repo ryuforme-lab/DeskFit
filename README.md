@@ -2,7 +2,7 @@
 
 **Fit windows into free space with just your mouse. No keyboard shortcuts to memorize.**
 
-[日本語版](README.ja.md) · [Releases](https://github.com/ryuforme-lab/DeskFit/releases) · [Build from source](#build-from-source)
+[日本語版](README.ja.md) · [Releases](https://github.com/ryuforme-lab/DeskFit/releases) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/ryuforme-lab/DeskFit/issues/new?template=bug_report.yml)
 
 Drag a window to another monitor and let go. DeskFit resizes it to fit the available space and leaves your other windows in place.
 
@@ -14,13 +14,15 @@ Staying on the same monitor? Open the [minimap](#use-the-minimap) and click a gr
 
 ## Get started
 
-**Windows x64** · Tested on Windows 11 · Japanese interface
+**Windows x64** · Tested on Windows 11 · English and Japanese
 
-1. Run `DeskFit-v1.4.2.exe` from [Releases](https://github.com/ryuforme-lab/DeskFit/releases) or [build it locally](#build-from-source). No installer is required. If an older copy is running, right-click its tray icon and choose **終了** (Exit) first.
+1. Download `DeskFit-v1.5-win-x64.zip` from [Releases](https://github.com/ryuforme-lab/DeskFit/releases), extract it and run `DeskFit-v1.5.exe`. You can also [build it locally](#build-from-source). No installer is required. If an older copy is running, right-click its tray icon and choose **Exit** first.
 2. Drag a resizable window by its title bar to a different display. A blue preview shows where it will land. Release to apply, or hold **Shift** as you release to keep the manual position.
-3. Double-click the tray icon to open settings. Right-click for **元に戻す** (Undo), **一時停止** (Pause) or **終了** (Exit).
+3. Double-click the tray icon to open settings. Right-click for **Undo**, **Pause** or **Exit**.
 
 If more than one gap contains the pointer, DeskFit prefers the largest. If you drop over another window, it looks for the nearest usable gap. If none fits, it leaves the window where you dropped it.
+
+**Language / 言語** follows your Windows display language by default. DeskFit uses Japanese for Japanese Windows and English for all other display languages. To override it, double-click the tray icon, choose **English** or **日本語** at the bottom of Settings, and click **Save** (保存). No restart is needed.
 
 ## Use the minimap
 
@@ -32,24 +34,24 @@ Hover over an empty, draggable part of the title bar to reveal the DeskFit butto
 
 Click the green space on the right of the minimap. Chrome moves off the dashboard and resizes to fit beside it.
 
-![Opening the minimap from Chrome’s title bar and clicking the free space on the right to place Chrome beside the dashboard](docs/minimap.gif)
+![Opening the minimap from Chrome’s title bar and clicking the free space on the right to place Chrome beside the dashboard](docs/minimap-en.gif)
 
-*Captured while DeskFit placed a test Chrome window. Zoom, pointer movement and click indicators were added for clarity.*
+*This demo shows DeskFit placing a test Chrome window. Zoom, pointer movement and click indicators were added for clarity.*
 
 The minimap mirrors the layout of your displays and windows. Its frosted glass panel picks up the colors behind it and switches between light and dark based on the background brightness when you open it.
 
 You can also move windows between displays. In the example below, click the **green space** on the upper display to move **Chrome**, shown in blue on the lower display, into that space.
 
 <p align="center">
-  <img src="docs/minimap-light.png" width="508" alt="Light minimap with Chrome in blue on the lower display and free space in green on the upper right">
+  <img src="docs/minimap-light-en.png" width="508" alt="Light minimap with Chrome in blue on the lower display and free space in green on the upper right">
 </p>
 
 ### Swap two windows
 
-Here’s the [dark minimap](docs/minimap-dark.png) with the pointer over File Explorer. The **orange outline** marks the swap target. Click it to exchange positions and sizes with the blue DeskFit window.
+Here’s the [dark minimap](docs/minimap-dark-en.png) with the pointer over File Explorer. The **orange outline** marks the swap target. Click it to exchange positions and sizes with the blue DeskFit window.
 
 <p align="center">
-  <img src="docs/minimap-swap.png" width="508" alt="Dark minimap with DeskFit in blue on the upper display and File Explorer outlined in orange on the lower display">
+  <img src="docs/minimap-swap-en.png" width="508" alt="Dark minimap with DeskFit in blue on the upper display and File Explorer outlined in orange on the lower display">
 </p>
 
 You can also drag a rectangle on the map to choose an exact area. Click outside the map to cancel.
@@ -58,7 +60,7 @@ Another way to open the minimap is to hold the right mouse button on an empty pa
 
 ## Default controls
 
-Click **元に戻す** (Undo) on the minimap to undo a move. Keyboard modifiers are optional while dragging.
+Click **Undo** on the minimap to undo a move. Keyboard modifiers are optional while dragging.
 
 | While moving a window | Result |
 | --- | --- |
@@ -74,7 +76,7 @@ Click **元に戻す** (Undo) on the minimap to undo a move. Keyboard modifiers 
 
 - Tested with a 3440 × 1440 display at 100% and a 3840 × 2160 display at 150%. Chrome tab detachment was tested with horizontal tabs.
 - The floating button needs an area the app identifies as draggable. Some custom title bars have no suitable space. Maximized, fixed-size or elevated windows may restrict placement or swapping.
-- The executable is unsigned. For the packaged build, compare `Get-FileHash .\DeskFit-v1.4.2.exe -Algorithm SHA256` with `SHA256SUMS.txt` from the same release.
+- The executable is unsigned. For the packaged build, compare `Get-FileHash .\DeskFit-v1.5.exe -Algorithm SHA256` with `SHA256SUMS.txt` from the same release.
 
 ## Privacy
 
@@ -90,4 +92,8 @@ On 64-bit Windows, run the following from the repository root in PowerShell.
 .\build.cmd
 ```
 
-The script uses the 64-bit .NET Framework C# compiler under `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` and writes `DeskFit-v1.4.2.exe` in the same folder. No NuGet restore is needed.
+The script uses the 64-bit .NET Framework C# compiler under `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` and writes `DeskFit-v1.5.exe` in the same folder. No NuGet restore is needed.
+
+## License
+
+DeskFit is available under the [MIT License](LICENSE).

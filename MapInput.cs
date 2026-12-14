@@ -293,7 +293,7 @@ internal sealed partial class DeskFit
         if(command==MapCommand.Undo) { Undo();return; }
         if(command==MapCommand.Standard)
         {
-            if(!Native.StandardMenu(w,p))Notice("タイトルバーの空白を短く右クリックしてください。");
+            if(!Native.StandardMenu(w,p))Notice(Ui.T("タイトルバーの空白を短く右クリックしてください。","Briefly right-click an empty part of the title bar."));
             return;
         }
         if(command==MapCommand.Maximize)

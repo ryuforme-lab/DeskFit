@@ -243,7 +243,7 @@ internal sealed partial class DeskFit
         // Top-level destroy and show notifications, plus foreground changes.
         lifecycle=Native.SetWinEventHook(0x8001,0x8002,IntPtr.Zero,onWindow,0,0,2);
         focus=Native.SetWinEventHook(3,3,IntPtr.Zero,onWindow,0,0,2);
-        if (lifecycle==IntPtr.Zero) Notice("隙間補完のためのウィンドウ監視を開始できませんでした。");
+        if (lifecycle==IntPtr.Zero) Notice(Ui.T("隙間補完のためのウィンドウ監視を開始できませんでした。","Couldn't start window monitoring for gap filling."));
         Snapshot();
     }
 

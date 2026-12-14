@@ -6,8 +6,8 @@ using System.Windows.Forms;
 using System.Reflection;
 
 [assembly: AssemblyTitle("DeskFit")]
-[assembly: AssemblyDescription("ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
-[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyDescription("Places dragged windows and detached tabs in free space / ドラッグしたウィンドウや切り離したタブを空き領域に配置")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 internal sealed partial class DeskFit : ApplicationContext
 {
@@ -19,7 +19,8 @@ internal sealed partial class DeskFit : ApplicationContext
         {
             if (!first)
             {
-                MessageBox.Show("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit 1.4.2");
+                Ui.Language = Preferences.Load().Language;
+                MessageBox.Show(Ui.T("DeskFit は起動中です。旧版をお使いの場合はタスクトレイから終了してください。", "DeskFit is already running. If you are using an older version, exit it from the system tray."), "DeskFit 1.5");
                 return;
             }
             Application.EnableVisualStyles();
@@ -40,9 +41,12 @@ internal sealed partial class DeskFit : ApplicationContext
     readonly Timer settle = new Timer { Interval = 120 };
     readonly Icon icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
     bool paused;
+    readonly ToolStripItem settingsItem, exitItem;
+    readonly ToolStripMenuItem pauseItem;
 
     DeskFit()
     {
+        Ui.Language = options.Language;
         callback = OnMove;
         // WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS
         hook = Native.SetWinEventHook(MoveStart, MoveEnd, IntPtr.Zero, callback, 0, 0, 2);
@@ -50,8 +54,8 @@ internal sealed partial class DeskFit : ApplicationContext
         StartInput();
         StartMapTools();
         StartNeighbors();
-        menu.Items.Add("DeskFit 1.4.2").Enabled = false;
-        menu.Items.Add("設定…", null, delegate { OpenSettings(); });
+        menu.Items.Add("DeskFit 1.5").Enabled = false;
+        settingsItem = menu.Items.Add("", null, delegate { OpenSettings(); });
         tray.DoubleClick += delegate { OpenSettings(); };
         menu.Items.Add(undoItem);
         undoItem.Click += delegate { Undo(); };
@@ -59,22 +63,37 @@ internal sealed partial class DeskFit : ApplicationContext
         shortcut = new UndoShortcut(Undo);
         ConfigureShortcut();
         menu.Items.Add(new ToolStripSeparator());
-        var pause = new ToolStripMenuItem("一時停止") { CheckOnClick = true };
-        pause.CheckedChanged += delegate {
-            paused = pause.Checked;
+        pauseItem = new ToolStripMenuItem { CheckOnClick = true };
+        pauseItem.CheckedChanged += delegate {
+            paused = pauseItem.Checked;
             HideMapTools();
             ResetDrag();
             ConfigureFill();
-            tray.Text = paused ? "DeskFit 1.4.2　｜　一時停止中" : "DeskFit 1.4.2　｜　ダブルクリックで設定";
+            tray.Text = TrayText();
             tray.Icon = paused ? SystemIcons.Information : icon;
         };
-        menu.Items.Add(pause);
-        menu.Items.Add("終了", null, delegate { ExitThread(); });
-        tray.Text = "DeskFit 1.4.2　｜　ダブルクリックで設定";
+        menu.Items.Add(pauseItem);
+        exitItem = menu.Items.Add("", null, delegate { ExitThread(); });
+        ApplyLanguage();
         tray.Icon = icon;
         tray.ContextMenuStrip = menu;
         tray.Visible = true;
-        if (options.UndoKey != 0 && !shortcut.Active) Notice("元に戻すキーが使用中です。設定で変更できます。");
+        if (options.UndoKey != 0 && !shortcut.Active) Notice(Ui.T("元に戻すキーが使用中です。設定で変更できます。", "The Undo shortcut is in use by another app. Change it in Settings."));
+    }
+
+    string TrayText()
+    {
+        return "DeskFit 1.5" + (paused ? Ui.T("　｜　一時停止中", "  |  Paused") : Ui.T("　｜　ダブルクリックで設定", "  |  Double-click for settings"));
+    }
+
+    void ApplyLanguage()
+    {
+        Ui.Language = options.Language;
+        settingsItem.Text = Ui.T("設定…", "Settings…");
+        undoItem.Text = Ui.T("元に戻す", "Undo");
+        pauseItem.Text = Ui.T("一時停止", "Pause");
+        exitItem.Text = Ui.T("終了", "Exit");
+        tray.Text = TrayText();
     }
 
     protected override void Dispose(bool disposing)

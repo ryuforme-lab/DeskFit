@@ -1,0 +1,63 @@
+name: Bug report / 不具合報告
+description: Report a DeskFit bug / DeskFitの不具合を報告
+body:
+  - type: input
+    id: app_version
+    attributes:
+      label: DeskFit version / DeskFitのバージョン
+    validations:
+      required: true
+  - type: input
+    id: windows_version
+    attributes:
+      label: Windows version / Windowsのバージョン
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: input
+    id: affected_app
+    attributes:
+      label: Affected app / 対象アプリ
+      description: Name and version if known / アプリ名（分かればバージョンも）
+    validations:
+      required: true
+  - type: textarea
+    id: monitors
+    attributes:
+      label: Monitors / モニター構成
+      description: Count, each resolution and scaling, and arrangement / 台数、各画面の解像度と拡大率、配置
+      placeholder: |
+        2 monitors / 2台
+        1: 2560x1440, 125%, left (primary) / 左（メイン）
+        2: 1920x1080, 100%, right / 右
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce / 再現手順
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior / 期待する動作
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / 実際の動作
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots (optional) / スクリーンショット（任意）
+      description: Redact names, emails, file paths and other personal information before attaching. / 添付前に、氏名・メールアドレス・ファイルパスなどの個人情報を隠してください。
+    validations:
+      required: false

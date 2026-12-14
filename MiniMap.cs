@@ -48,7 +48,7 @@ internal sealed partial class MiniMap : Form
     readonly double scale;
     readonly Font regular,strong,small;
     readonly string[] labels;
-    const string Hint="クリックで配置・交換　／　ドラッグで範囲を指定";
+    static string Hint{get{return Ui.T("クリックで配置・交換　／　ドラッグで範囲を指定","Click to place or swap  /  Drag to select an area");}}
     string hint=Hint;
     int hot=-1,pressed=-1;
     Point down;
@@ -73,7 +73,7 @@ internal sealed partial class MiniMap : Form
         border=Native.GetWindowRect(source,out raw) && !zoomed ? Math.Max(0,raw.Bottom-original.Bottom) : 0;
         Size min=Native.Minimum(source);
         minimum=new Size(Math.Max(160,min.Width),Math.Max(100,min.Height));
-        labels=new[]{zoomed?"元のサイズ":"最大化","中央配置","元に戻す","標準メニュー","×"};
+        labels=new[]{zoomed?Ui.T("元のサイズ","Restore"):Ui.T("最大化","Maximize"),Ui.T("中央配置","Center"),Ui.T("元に戻す","Undo"),Ui.T("標準メニュー","Menu"),"×"};
         AutoScaleMode=AutoScaleMode.None;
         StartPosition=FormStartPosition.Manual;
         FormBorderStyle=FormBorderStyle.None;
@@ -111,7 +111,7 @@ internal sealed partial class MiniMap : Form
             outer.Inflate(-U(5),-U(6));
             if(outer.Width<4 || outer.Height<4)continue;
             var d=new Display { Work=screen.WorkingArea, Map=outer,
-                Label=(screen.Primary?"メイン":"サブ "+(++index))+"   "+b.Width+" × "+b.Height };
+                Label=(screen.Primary?Ui.T("メイン","Main"):Ui.T("サブ ","Ext. ")+(++index))+"   "+b.Width+" × "+b.Height };
             d.Windows=Native.MapWindows(source,d.Work);
             d.Blockers=new List<Rectangle>();
             foreach(var window in d.Windows)
@@ -138,7 +138,7 @@ internal sealed partial class MiniMap : Form
     void RememberIcon(IntPtr w)
     {
         if(names.ContainsKey(w))return;
-        string name="ウィンドウ";
+        string name=Ui.T("ウィンドウ","Window");
         try
         {
             using(var app=Process.GetProcessById((int)Native.ProcessOf(w))) name=app.ProcessName;
@@ -147,7 +147,7 @@ internal sealed partial class MiniMap : Form
         catch(InvalidOperationException) {}
         catch(System.ComponentModel.Win32Exception) {}
         if(name=="chrome")name="Chrome";
-        if(name=="explorer")name="エクスプローラー";
+        if(name=="explorer")name=Ui.T("エクスプローラー","File Explorer");
         if(name=="msedge")name="Edge";
         names[w]=name;
         icons[w]=Native.SmallIcon(w);
@@ -192,9 +192,9 @@ internal sealed partial class MiniMap : Form
             if(area.Width>=minimum.Width && area.Height>=minimum.Height)
             {
                 selected=Native.KeepGrip(area,border);
-                hint="指定した範囲に配置   "+selected.Width+" × "+selected.Height;
+                hint=Ui.T("指定した範囲に配置   ","Place in selected area   ")+selected.Width+" × "+selected.Height;
             }
-            else hint="もう少し広い範囲を指定してください";
+            else hint=Ui.T("もう少し広い範囲を指定してください","Select a slightly larger area");
         }
         else if(display!=null)
         {
@@ -206,20 +206,20 @@ internal sealed partial class MiniMap : Form
                 {
                     selected=tile.Area;
                     swapTarget=tile.Window;
-                    hint=display.Label+"   ・   "+names[tile.Window]+" と交換";
+                    hint=display.Label+Ui.T("   ・   "+names[tile.Window]+" と交換","   ·   Swap with "+names[tile.Window]);
                 }
-                else hint="この窓とは交換できません";
+                else hint=Ui.T("この窓とは交換できません","Can't swap with this window");
             }
             else
             {
                 selected=global::Layout.Find(display.Work,new List<Rectangle>(display.Blockers),at,minimum,null,settings.Gap);
                 selected=Native.KeepGrip(selected,border);
-                hint=display.Label+(selected.IsEmpty?"   ・   空きなし":"   ・   "+selected.Width+" × "+selected.Height);
+                hint=display.Label+Ui.T("   ・   ","   ·   ")+(selected.IsEmpty?Ui.T("空きなし","No free space"):selected.Width+" × "+selected.Height);
             }
         }
-        else if(hot==1) {selected=Centered();hint="現在のモニターの中央に配置";}
-        else if(hot==2)hint=canUndo?"直前の配置を元に戻す":"元に戻せる配置はありません";
-        else if(hot==3)hint="元の右クリックメニューを表示";
+        else if(hot==1) {selected=Centered();hint=Ui.T("現在のモニターの中央に配置","Center on the current monitor");}
+        else if(hot==2)hint=canUndo?Ui.T("直前の配置を元に戻す","Undo the last placement"):Ui.T("元に戻せる配置はありません","Nothing to undo");
+        else if(hot==3)hint=Ui.T("元の右クリックメニューを表示","Show the original right-click menu");
         Cursor= drawing ? Cursors.Cross : !selected.IsEmpty || (hot>=0 && (hot!=2 || canUndo)) ? Cursors.Hand : Cursors.Default;
         if(selected.IsEmpty || !settings.Preview)preview.Hide();
         else

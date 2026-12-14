@@ -113,7 +113,7 @@ internal static partial class Native
 internal sealed partial class DeskFit
 {
     readonly List<Native.Position[]> history = new List<Native.Position[]>();
-    readonly ToolStripMenuItem undoItem = new ToolStripMenuItem("元に戻す");
+    readonly ToolStripMenuItem undoItem = new ToolStripMenuItem(Ui.T("元に戻す","Undo"));
     readonly Timer correction = new Timer { Interval = 190 };
     Native.Position[] pending;
 
@@ -153,7 +153,7 @@ internal sealed partial class DeskFit
             if (!item.Move())
             {
                 foreach (var old in rollback) old.Move();
-                Notice("位置を変更できませんでした。ウィンドウの状態を確認してください。");
+                Notice(Ui.T("位置を変更できませんでした。ウィンドウの状態を確認してください。","Couldn't move the window. Check its state."));
                 return false;
             }
             rollback.Add(current);
@@ -176,7 +176,7 @@ internal sealed partial class DeskFit
     void Undo()
     {
         if (held || settle.Enabled) return;
-        if (history.Count == 0) { Notice("元に戻せる配置はありません。"); return; }
+        if (history.Count == 0) { Notice(Ui.T("元に戻せる配置はありません。","Nothing to undo.")); return; }
         int last = history.Count-1;
         var previous = history[last];
         foreach (var item in previous)
@@ -184,7 +184,7 @@ internal sealed partial class DeskFit
             if (!item.Valid())
             {
                 history.RemoveAt(last);
-                Notice("対象のウィンドウが閉じているか、現在の状態では復元できません。");
+                Notice(Ui.T("対象のウィンドウが閉じているか、現在の状態では復元できません。","The window is closed or can't be restored in its current state."));
                 return;
             }
         }

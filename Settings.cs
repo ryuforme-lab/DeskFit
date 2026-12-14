@@ -4,6 +4,18 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+internal static class Ui
+{
+    // Matches the settings picker and the Language DWORD: 0 Auto, 1 Japanese, 2 English.
+    internal static int Language;
+    internal static string T(string ja,string en)
+    {
+        bool japanese = Language == 1 || (Language == 0 &&
+            System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja");
+        return japanese ? ja : en;
+    }
+}
+
 internal sealed class Preferences
 {
     internal bool Auto = true, Wheel = true, Swap = true, Preview = true, Tabs = true;
@@ -12,6 +24,7 @@ internal sealed class Preferences
     internal bool HoldMenu = true, MapButton = true, ButtonLeft;
     internal int ButtonOpacity = 85;
     internal int Fit = 17, Exchange = 18, Skip = 16, UndoKey = 'Z';
+    internal int Language;
     const string Config = @"Software\DeskFit";
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run";
     static string Command { get { return "\"" + Application.ExecutablePath + "\""; } }
@@ -22,6 +35,8 @@ internal sealed class Preferences
         using (var key = Registry.CurrentUser.OpenSubKey(Config))
         {
             if (key == null) return p;
+            var lang = key.GetValue("Language");
+            if (lang is int && (int)lang >= 0 && (int)lang <= 2) p.Language = (int)lang;
             var flags = key.GetValue("Options") as byte[];
             if (flags == null || (flags.Length != 9 && flags.Length != 12 && flags.Length != 16)) return p;
             if (flags.Length == 16)
@@ -71,11 +86,14 @@ internal sealed class Preferences
             }
         }
         using (var key = Registry.CurrentUser.CreateSubKey(Config))
+        {
+            key.SetValue("Language", Language, RegistryValueKind.DWord);
             key.SetValue("Options", new byte[] { Convert.ToByte(Auto), Convert.ToByte(Wheel),
                 Convert.ToByte(Swap), Convert.ToByte(Preview), Convert.ToByte(Tabs),
                 (byte)Fit,(byte)Exchange,(byte)Skip,(byte)UndoKey,
                 Convert.ToByte(Linked), Convert.ToByte(Fill), (byte)Gap,
                 Convert.ToByte(HoldMenu), Convert.ToByte(MapButton), Convert.ToByte(ButtonLeft), (byte)ButtonOpacity });
+        }
     }
 }
 
@@ -130,10 +148,11 @@ internal sealed partial class DeskFit
             next.Save(startup);
             options = next;
             HideMapTools();
+            ApplyLanguage();
             ConfigureFill();
             ConfigureShortcut();
             if (options.UndoKey != 0 && !shortcut.Active)
-                Notice("ショートカットが使用中です。トレイの「元に戻す」も使えます。");
+                Notice(Ui.T("ショートカットが使用中です。トレイの「元に戻す」も使えます。","The shortcut is in use by another app. You can still use Undo in the tray menu."));
         });
         settings.FormClosed += delegate { settings = null; RefreshSoon(); };
         settings.Show();
@@ -147,7 +166,7 @@ internal sealed class SettingsForm : Form
     readonly CheckBox holdMenu, mapButton;
     readonly ComboBox buttonSide;
     readonly NumericUpDown opacity;
-    readonly ComboBox fit, exchange, skip, undo;
+    readonly ComboBox fit, exchange, skip, undo, language;
     readonly Action<Preferences,bool> save;
     readonly Color accent = Color.FromArgb(0,104,107);
     readonly Color ink = Color.FromArgb(19,48,68);
@@ -157,7 +176,7 @@ internal sealed class SettingsForm : Form
     {
         save = apply;
         SuspendLayout();
-        Text = "DeskFit の設定";
+        Text = Ui.T("DeskFit の設定","DeskFit Settings");
         Icon = icon;
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -174,53 +193,53 @@ internal sealed class SettingsForm : Form
             Bounds = new Rectangle(24,17,32,32) });
         top.Controls.Add(new Label { Text="DeskFit", ForeColor=Color.White, AutoSize=true,
             Location=new Point(67,15), Font=new Font("Segoe UI",17F,FontStyle.Bold) });
-        top.Controls.Add(new Label { Text="v1.4.2", ForeColor=Color.FromArgb(98,239,202),
+        top.Controls.Add(new Label { Text="v1.5", ForeColor=Color.FromArgb(98,239,202),
             TextAlign=ContentAlignment.MiddleRight, Bounds=new Rectangle(361,15,92,36) });
         Controls.Add(top);
 
-        Heading("配置の動作",80);
-        auto = Tick("モニターをまたいだら自動で配置する",111,p.Auto);
-        tabs = Tick("ブラウザから切り離したタブも対象にする",141,p.Tabs);
-        preview = Tick("ドラッグ中に配置先を表示する",171,p.Preview);
-        wheel = Tick("ホイールで配置候補を切り替える",201,p.Wheel);
-        swap = Tick("別のウィンドウと位置・サイズを交換する",231,p.Swap);
+        Heading(Ui.T("配置の動作","Placement"),80);
+        auto = Tick(Ui.T("モニターをまたいだら自動で配置する","Place automatically when dragged to another monitor"),111,p.Auto);
+        tabs = Tick(Ui.T("ブラウザから切り離したタブも対象にする","Include tabs detached from browsers"),141,p.Tabs);
+        preview = Tick(Ui.T("ドラッグ中に配置先を表示する","Show the destination while dragging"),171,p.Preview);
+        wheel = Tick(Ui.T("ホイールで配置候補を切り替える","Cycle through placements with the mouse wheel"),201,p.Wheel);
+        swap = Tick(Ui.T("別のウィンドウと位置・サイズを交換する","Swap position and size with another window"),231,p.Swap);
 
-        Heading("隣り合うウィンドウ",270);
-        linked = Tick("境界をドラッグすると隣の窓もリサイズする",300,p.Linked);
-        fill = Tick("窓を閉じたときに隣の窓で隙間を埋める",330,p.Fill);
-        Controls.Add(new Label { Text="ウィンドウ間の余白（0～30 px）",
+        Heading(Ui.T("隣り合うウィンドウ","Adjacent windows"),270);
+        linked = Tick(Ui.T("境界をドラッグすると隣の窓もリサイズする","Resize both windows when dragging a shared edge"),300,p.Linked);
+        fill = Tick(Ui.T("窓を閉じたときに隣の窓で隙間を埋める","Fill gaps with adjacent windows when a window closes"),330,p.Fill);
+        Controls.Add(new Label { Text=Ui.T("ウィンドウ間の余白（0～30 px）","Gap between windows (0–30 px)"),
             Bounds=new Rectangle(24,365,295,27), TextAlign=ContentAlignment.MiddleLeft });
         gap = new NumericUpDown { Maximum=30, Value=p.Gap, TextAlign=HorizontalAlignment.Right,
             Bounds=new Rectangle(345,366,80,28) };
         Controls.Add(gap);
         Controls.Add(new Label { Text="px",Bounds=new Rectangle(429,365,34,27),TextAlign=ContentAlignment.MiddleLeft });
-        Heading("キーの割り当て",404);
-        fit = Choice("空き領域に配置",436,Mods,p.Fit-16);
-        exchange = Choice("位置を交換",471,Mods,p.Exchange-16);
-        skip = Choice("配置をスキップ",506,Mods,p.Skip-16);
+        Heading(Ui.T("キーの割り当て","Key assignments"),404);
+        fit = Choice(Ui.T("空き領域に配置","Place in free space"),436,Mods,p.Fit-16);
+        exchange = Choice(Ui.T("位置を交換","Swap positions"),471,Mods,p.Exchange-16);
+        skip = Choice(Ui.T("配置をスキップ","Skip placement"),506,Mods,p.Skip-16);
         string[] keys = new string[27];
-        keys[0]="オフ";
+        keys[0]=Ui.T("オフ","Off");
         for (int i=1;i<=26;i++) keys[i]="Ctrl + Alt + "+(char)('A'+i-1);
-        undo = Choice("元に戻す",541,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
-        startup = Tick("Windows へのサインイン時に DeskFit を起動する",587,Preferences.Startup);
+        undo = Choice(Ui.T("元に戻す","Undo"),541,keys,p.UndoKey==0 ? 0 : p.UndoKey-'A'+1);
+        startup = Tick(Ui.T("Windows へのサインイン時に DeskFit を起動する","Start DeskFit when I sign in to Windows"),587,Preferences.Startup);
 
         var general = new System.Collections.Generic.List<Control>();
         foreach(Control item in Controls) if(item!=top) general.Add(item);
-        Heading("ミニマップの開き方",86);
-        holdMenu = Tick("タイトルバーの空白を右クリックで長押し（0.4秒）",122,p.HoldMenu);
-        mapButton = Tick("タイトルバーにマウスを置いたときにボタンを表示",158,p.MapButton);
-        buttonSide = Choice("ボタンの表示位置",207,new[]{"右寄せ","左寄せ"},p.ButtonLeft?1:0);
-        Controls.Add(new Label { Text="ボタンの不透明度（%）", Bounds=new Rectangle(24,248,248,28) });
+        Heading(Ui.T("ミニマップの開き方","Opening the minimap"),86);
+        holdMenu = Tick(Ui.T("タイトルバーの空白を右クリックで長押し（0.4秒）","Right-click and hold empty title bar space (0.4 s)"),122,p.HoldMenu);
+        mapButton = Tick(Ui.T("タイトルバーにマウスを置いたときにボタンを表示","Show a button when hovering over the title bar"),158,p.MapButton);
+        buttonSide = Choice(Ui.T("ボタンの表示位置","Button position"),207,new[]{Ui.T("右寄せ","Right"),Ui.T("左寄せ","Left")},p.ButtonLeft?1:0);
+        Controls.Add(new Label { Text=Ui.T("ボタンの不透明度（%）","Button opacity (%)"), Bounds=new Rectangle(24,248,248,28) });
         opacity = new NumericUpDown { Minimum=30, Maximum=100, Increment=5, Value=p.ButtonOpacity,
             Bounds=new Rectangle(280,246,173,28) };
         Controls.Add(opacity);
-        Heading("配置の操作",318);
-        Controls.Add(new Label { Text="空き領域をクリックすると、そこに窓が収まります。\nほかの窓をクリックすると位置と大きさを交換します。\n枠をドラッグして好きな範囲に置くこともできます。\n\n選択をやめるには、マップの外をクリックします。\n通常の右クリックでは元のメニューが開きます。",
+        Heading(Ui.T("配置の操作","How to place windows"),318);
+        Controls.Add(new Label { Text=Ui.T("空き領域をクリックすると、そこに窓が収まります。\nほかの窓をクリックすると位置と大きさを交換します。\n枠をドラッグして好きな範囲に置くこともできます。\n\n選択をやめるには、マップの外をクリックします。\n通常の右クリックでは元のメニューが開きます。","Click a free area to fit the window there.\nClick another window to swap position and size.\nOr drag to draw any area you like.\n\nClick outside the map to cancel.\nA normal right-click opens the original menu."),
             Bounds=new Rectangle(24,360,435,220) });
         var mapControls = new System.Collections.Generic.List<Control>();
         foreach(Control item in Controls)
             if(item!=top && !general.Contains(item)) {mapControls.Add(item); item.Visible=false;}
-        var page = new Button { Text="ミニマップ設定", Bounds=new Rectangle(240,16,146,35),
+        var page = new Button { Text=Ui.T("ミニマップ設定","Minimap settings"), Bounds=new Rectangle(240,16,146,35),
             ForeColor=Color.White, FlatStyle=FlatStyle.Flat, BackColor=accent };
         page.FlatAppearance.BorderSize=0;
         top.Controls.Add(page);
@@ -229,18 +248,22 @@ internal sealed class SettingsForm : Form
             mapPage=!mapPage;
             foreach(var item in general) item.Visible=!mapPage;
             foreach(var item in mapControls) item.Visible=mapPage;
-            page.Text=mapPage ? "基本設定に戻る" : "ミニマップ設定";
+            page.Text=mapPage ? Ui.T("基本設定に戻る","Back to general") : Ui.T("ミニマップ設定","Minimap settings");
         };
         var bottom = new Panel { Bounds=new Rectangle(0,632,480,76),BackColor=Color.FromArgb(241,246,248) };
-        var cancel = new Button { Text="キャンセル",DialogResult=DialogResult.Cancel,
+        var cancel = new Button { Text=Ui.T("キャンセル","Cancel"),DialogResult=DialogResult.Cancel,
             Bounds=new Rectangle(229,19,108,38),BackColor=Color.White,FlatStyle=FlatStyle.Flat };
         cancel.FlatAppearance.BorderColor=Color.FromArgb(182,201,212);
-        var ok = new Button { Text="保存",BackColor=accent,ForeColor=Color.White,
+        var ok = new Button { Text=Ui.T("保存","Save"),BackColor=accent,ForeColor=Color.White,
             Bounds=new Rectangle(348,19,106,38),FlatStyle=FlatStyle.Flat };
         ok.FlatAppearance.BorderSize=0;
         ok.Click += SaveClick;
         cancel.Click += delegate { Close(); };
-        bottom.Controls.AddRange(new Control[]{cancel,ok});
+        language = new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList,Bounds=new Rectangle(24,29,194,27) };
+        language.Items.AddRange(new[]{"Auto / 自動","日本語","English"});
+        language.SelectedIndex=p.Language;
+        bottom.Controls.AddRange(new Control[]{cancel,ok,
+            new Label { Text="Language / 言語",Bounds=new Rectangle(24,7,194,20),TextAlign=ContentAlignment.MiddleLeft },language});
         Controls.Add(bottom);
         AcceptButton=ok;
         CancelButton=cancel;
@@ -276,19 +299,19 @@ internal sealed class SettingsForm : Form
         int a=fit.SelectedIndex, b=exchange.SelectedIndex, c=skip.SelectedIndex;
         if (a==b || b==c || a==c)
         {
-            MessageBox.Show(this,"配置・交換・スキップには別々のキーを選んでください。",Text);
+            MessageBox.Show(this,Ui.T("配置・交換・スキップには別々のキーを選んでください。","Choose different keys for Place, Swap, and Skip."),Text);
             return;
         }
         try
         {
             save(new Preferences { Auto=auto.Checked, Tabs=tabs.Checked, Preview=preview.Checked,
                 HoldMenu=holdMenu.Checked, MapButton=mapButton.Checked, ButtonLeft=buttonSide.SelectedIndex==1,
-                ButtonOpacity=(int)opacity.Value,
+                ButtonOpacity=(int)opacity.Value, Language=language.SelectedIndex,
                 Linked=linked.Checked, Fill=fill.Checked, Gap=(int)gap.Value,
                 Wheel=wheel.Checked, Swap=swap.Checked, Fit=a+16, Exchange=b+16, Skip=c+16,
                 UndoKey=undo.SelectedIndex==0 ? 0 : 'A'+undo.SelectedIndex-1 },startup.Checked);
             Close();
         }
-        catch (Exception ex) { MessageBox.Show(this,"設定を保存できませんでした。\n"+ex.Message,Text); }
+        catch (Exception ex) { MessageBox.Show(this,Ui.T("設定を保存できませんでした。","Couldn't save settings.")+"\n"+ex.Message,Text); }
     }
 }

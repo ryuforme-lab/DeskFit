@@ -213,7 +213,7 @@ internal sealed partial class MiniMap
         var state=g.Save();
         using(var clip=Round(r,rad))g.SetClip(clip,CombineMode.Intersect);
         if(d.EmptyLabel.Width>U(50) && d.EmptyLabel.Height>U(30))
-            TextIn(g,"空き",regular,dark?Color.FromArgb(196,255,240):Color.FromArgb(10,89,78),d.EmptyLabel);
+            TextIn(g,Ui.T("空き","Free"),regular,dark?Color.FromArgb(196,255,240):Color.FromArgb(10,89,78),d.EmptyLabel);
         for(int i=d.Windows.Count-1;i>=0;i--)
         {
             var t=d.Windows[i];
@@ -262,11 +262,11 @@ internal sealed partial class MiniMap
         using(var frame=Round(ClientRectangle,U(28)))g.DrawPath(inner,frame);
         Lens(g,new Rectangle(U(17),U(13),U(40),U(40)),U(13),Tint(Snow,224),Tint(Snow,150),4);
         g.DrawIcon(icons[source],new Rectangle(U(24),U(20),U(26),U(26)));
-        TextIn(g,names[source]+" の配置先",strong,ink,new Rectangle(U(69),0,width-U(132),U(66)),true);
+        TextIn(g,Ui.T(names[source]+" の配置先","Place "+names[source]),strong,ink,new Rectangle(U(69),0,width-U(132),U(66)),true);
         foreach(var d in screens)Monitor(g,d);
         int row=height-U(134);
         Color[] colors={Blue,Mint,dark?Color.FromArgb(180,198,225):Color.FromArgb(101,121,153),Amber};
-        string[] keys={"操作中","空き","ほかの窓","配置先"};
+        string[] keys={Ui.T("操作中","Active"),Ui.T("空き","Free"),Ui.T("ほかの窓","Others"),Ui.T("配置先","Target")};
         for(int i=0;i<4;i++)
         {
             int x=U(58+i*106);

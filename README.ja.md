@@ -2,7 +2,7 @@
 
 **ショートカットを覚えなくても、マウスだけでウィンドウを空きスペースにぴったり配置。**
 
-[English](README.md) · [リリース一覧](https://github.com/ryuforme-lab/DeskFit/releases) · [ソースからビルドする](#ソースからビルドする)
+[English](README.md) · [リリース一覧](https://github.com/ryuforme-lab/DeskFit/releases) · [ソースからビルドする](#ソースからビルドする) · [更新履歴](CHANGELOG.md) · [不具合を報告](https://github.com/ryuforme-lab/DeskFit/issues/new?template=bug_report.yml)
 
 別のモニターへ移すときは、窓をドラッグして離すだけ。DeskFitがほかの窓を動かさずに、今ある空きに合わせてサイズを調整します。
 
@@ -14,13 +14,15 @@
 
 ## 使い始める
 
-**Windows x64向け** · Windows 11で動作確認 · 日本語UI
+**Windows x64向け** · Windows 11で動作確認 · 日本語・英語対応
 
-1. [リリース一覧](https://github.com/ryuforme-lab/DeskFit/releases)から入手するか、[手元でビルド](#ソースからビルドする)した `DeskFit-v1.4.2.exe` を起動します。インストールは不要です。旧版が動いている場合は、先にトレイアイコンを右クリックして「終了」を選びます。
+1. [リリース一覧](https://github.com/ryuforme-lab/DeskFit/releases)から `DeskFit-v1.5-win-x64.zip` をダウンロードして展開し、`DeskFit-v1.5.exe` を起動します。[手元でビルド](#ソースからビルドする)することもできます。インストールは不要です。旧版が動いている場合は、先にトレイアイコンを右クリックして「終了」を選びます。
 2. サイズ変更できる窓のタイトルバーをつかみ、別の画面に移します。青いプレビューの位置でマウスを離すと配置が確定します。手動で置きたいときは **Shift** を押しながら離します。
 3. 設定は画面右下の時計付近にあるトレイアイコンをダブルクリックして開きます。右クリックで「元に戻す」「一時停止」「終了」を選べます。
 
 カーソルを含む空きが複数あれば、最も広い場所を優先します。ほかの窓の上で離した場合は最寄りの空きを探し、収まる場所がなければ手動で置いたままにします。
+
+**言語の切り替え**　初期設定ではWindowsの表示言語が日本語なら日本語、それ以外なら英語で表示します。手動で切り替えるには、トレイアイコンをダブルクリックして、設定画面下の「Language / 言語」で「日本語」か「English」を選び、「保存」（Save）をクリックします。再起動は不要です。
 
 ## ミニマップで操作する
 
@@ -74,7 +76,7 @@
 
 - 3440 × 1440（100%）と3840 × 2160（150%）の2画面で動作を確認しました。タブの切り離しはChromeの横型タブで確認しています。
 - 専用ボタンの表示には、アプリがドラッグ可能と判定する空白が必要です。独自のタイトルバーでは表示できない場合があります。最大化中の窓、固定サイズの窓、管理者権限で動くアプリでは、配置や交換が制限されることがあります。
-- 配布用exeは未署名です。PowerShellで `Get-FileHash .\DeskFit-v1.4.2.exe -Algorithm SHA256` を実行し、同じリリースの `SHA256SUMS.txt` と照合できます。
+- 配布用exeは未署名です。PowerShellで `Get-FileHash .\DeskFit-v1.5.exe -Algorithm SHA256` を実行し、同じリリースの `SHA256SUMS.txt` と照合できます。
 
 ## プライバシー
 
@@ -90,4 +92,8 @@ DeskFitはWindowsのマウスフックとウィンドウのイベントでドラ
 .\build.cmd
 ```
 
-`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` にある.NET FrameworkのC#コンパイラを使い、同じフォルダに `DeskFit-v1.4.2.exe` を作成します。NuGetの復元は不要です。
+`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319` にある.NET FrameworkのC#コンパイラを使い、同じフォルダに `DeskFit-v1.5.exe` を作成します。NuGetの復元は不要です。
+
+## ライセンス
+
+DeskFitは[MITライセンス](LICENSE)で配布しています。
