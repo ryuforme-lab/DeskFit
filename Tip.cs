@@ -106,7 +106,7 @@ internal sealed class Tip : Form
         if (redraw || !Visible || Math.Abs(body.X - sampled.X) >= reach || Math.Abs(body.Y - sampled.Y) >= reach)
         {
             if (frost != null) frost.Dispose();
-            frost = MiniMap.Frost(body, Math.Max(6, 8 * dpi / 96), out dark);
+            frost = MiniMap.Frost(body, Math.Max(3, 4 * dpi / 96), out dark);
             if (SystemInformation.HighContrast) dark = SystemColors.Window.GetBrightness() < 0.5f;
             sampled = body.Location;
             redraw = true;
@@ -154,15 +154,15 @@ internal sealed class Tip : Form
                         }
                     }
                     using (var wash = new LinearGradientBrush(body,
-                        dark ? Color.FromArgb(166, 37, 49, 73) : Color.FromArgb(186, 247, 251, 255),
-                        dark ? Color.FromArgb(198, 19, 29, 52) : Color.FromArgb(194, 209, 224, 248), 68f))
+                        dark ? Color.FromArgb(88, 37, 49, 73) : Color.FromArgb(96, 247, 251, 255),
+                        dark ? Color.FromArgb(112, 19, 29, 52) : Color.FromArgb(104, 209, 224, 248), 68f))
                         g.FillRectangle(wash, body);
                     MiniMap.Glow(g, body.Left + body.Width * .08f, body.Top + body.Height * .3f, body.Width * .45f, body.Height * 1.5f,
-                        Color.FromArgb(dark ? 84 : 100, 84, 190, 255));
+                        Color.FromArgb(dark ? 56 : 64, 84, 190, 255));
                     MiniMap.Glow(g, body.Right - body.Width * .06f, body.Top + body.Height * .2f, body.Width * .42f, body.Height * 1.4f,
-                        Color.FromArgb(dark ? 72 : 86, 187, 146, 255));
+                        Color.FromArgb(dark ? 48 : 56, 187, 146, 255));
                     MiniMap.Glow(g, body.Left + body.Width * .5f, body.Bottom, body.Width * .4f, body.Height * .9f,
-                        Color.FromArgb(dark ? 46 : 70, 75, 231, 217));
+                        Color.FromArgb(dark ? 32 : 46, 75, 231, 217));
                     // The highlight along the top of the curved surface.
                     MiniMap.Glow(g, body.Left + body.Width * .3f, body.Top, body.Width * .55f, body.Height * .62f,
                         Color.FromArgb(dark ? 44 : 96, 255, 255, 255));
