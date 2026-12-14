@@ -11,6 +11,21 @@ internal static partial class Native
         IntPtr monitor = MonitorFromPoint(p, 2);
         return monitor != IntPtr.Zero && GetDpiForMonitor(monitor, 0, out x, out y) == 0 ? (int)x : 96;
     }
+
+    // The side a drag from this point would resize. Corners resize two sides, so they are left out.
+    internal static Edge ResizeEdge(IntPtr w, Point p)
+    {
+        IntPtr hit;
+        if (QueryWindow(w, 0x84, IntPtr.Zero, Coordinates(p), 3, 20, out hit) == IntPtr.Zero) return Edge.None;
+        switch ((long)hit)
+        {
+            case 10: return Edge.Left;
+            case 11: return Edge.Right;
+            case 12: return Edge.Top;
+            case 15: return Edge.Bottom;
+            default: return Edge.None;
+        }
+    }
 }
 
 // A small label that follows the pointer. It never takes focus or mouse input.
@@ -110,12 +125,60 @@ internal sealed class Tip : Form
 internal sealed partial class DeskFit
 {
     readonly Tip tip = new Tip();
+    readonly Timer edgeHover = new Timer { Interval = 130 };
+    IntPtr edgeWindow;
+    Edge edgeSide;
 
-    // Shown while a neighbour is following the dragged edge.
+    // Shown when the pointer rests on an edge that a neighbor will follow, and while it follows.
     void ShowLinkTip(Point pointer)
     {
         if (!options.Tips) { tip.Hide(); return; }
         string key = options.Skip == 16 ? "Shift" : options.Skip == 17 ? "Ctrl" : "Alt";
-        tip.Display(Ui.T(key + " を押している間は、この窓だけサイズ変更", "Hold " + key + " to resize only this window"), pointer);
+        tip.Display(Ui.T("隣の窓も一緒にサイズ変更（" + key + " を押している間は、この窓だけ）",
+            "Resizes the neighbor too (hold " + key + " for this window only)"), pointer);
+    }
+
+    bool EdgeTipShown { get { return edgeWindow != IntPtr.Zero && tip.Visible; } }
+
+    // Same conditions as BeginLinks, without asking the neighbor for its minimum size.
+    Edge LinkedEdgeAt(Point p, out IntPtr w)
+    {
+        w = Native.Root(p);
+        if (w == IntPtr.Zero || !Native.Available(w)) return Edge.None;
+        Rectangle box = Native.Frame(w);
+        if (box.IsEmpty || Rectangle.Inflate(box, -16, -16).Contains(p)) return Edge.None;
+        Edge edge = Native.ResizeEdge(w, p);
+        if (edge == Edge.None) return Edge.None;
+        Rectangle area = Screen.FromPoint(p).WorkingArea;
+        if (!Native.IsTile(w, area, box)) return Edge.None;
+        foreach (var neighbor in Native.Tiles(area, w))
+            if (Tiling.Adjacent(box, neighbor.Area, options.Gap, false) == edge) return edge;
+        return Edge.None;
+    }
+
+    void EdgeHover(object sender, EventArgs e)
+    {
+        edgeHover.Stop();
+        // A drag in progress owns the tip.
+        if (held) { edgeWindow = IntPtr.Zero; return; }
+        Point p;
+        IntPtr w = IntPtr.Zero;
+        Edge edge = Edge.None;
+        if (!paused && map == null && options.Linked && options.Tips && Native.GetCursorPos(out p) &&
+            !Native.Pressed(1) && !Native.Pressed(2) && !Native.Pressed(options.Skip))
+            edge = LinkedEdgeAt(p, out w);
+        else p = Point.Empty;
+        if (edge == Edge.None)
+        {
+            if (edgeWindow != IntPtr.Zero) tip.Hide();
+            edgeWindow = IntPtr.Zero;
+            return;
+        }
+        // Wait for a second look, so that a pointer passing over the edge shows nothing.
+        if (w == edgeWindow && edge == edgeSide) ShowLinkTip(p);
+        else tip.Hide();
+        edgeWindow = w;
+        edgeSide = edge;
+        edgeHover.Start();
     }
 }

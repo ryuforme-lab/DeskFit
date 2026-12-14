@@ -228,6 +228,7 @@ internal sealed partial class DeskFit
         {
             if(longPress.Enabled && (Math.Abs(Marshal.ReadInt32(data)-pressAt.X)>5 ||
                 Math.Abs(Marshal.ReadInt32(data,4)-pressAt.Y)>5)) longPress.Stop();
+            if(options.Linked && options.Tips && !held && !edgeHover.Enabled)edgeHover.Start();
             if(options.MapButton && !held && !longPress.Enabled)
             {
                 movedForHover=true;

@@ -70,7 +70,7 @@ Click **Undo** on the minimap to undo a move. Keyboard modifiers are optional wh
 | Hold Alt and drop on another resizable window | Exchange positions and sizes |
 | Scroll during the drag | Cycle through gaps, half screens and the full work area |
 
-**Ctrl + Alt + Z** undoes the last arrangement. DeskFit remembers up to 10 changes while running. Resizing a shared edge adjusts adjoining windows by default. Hold **Shift** while dragging the edge to resize only that window. A small hint next to the pointer reminds you of this, and you can turn it off in Settings. Expanding a neighbor when you close a window and launching at sign-in are both opt-in.
+**Ctrl + Alt + Z** undoes the last arrangement. DeskFit remembers up to 10 changes while running. Resizing a shared edge adjusts adjoining windows by default. Hold **Shift** while dragging the edge to resize only that window. A small hint appears next to the pointer when it rests on such an edge, and you can turn it off in Settings. Expanding a neighbor when you close a window and launching at sign-in are both opt-in.
 
 ## Compatibility and limits
 

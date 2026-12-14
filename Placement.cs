@@ -28,7 +28,7 @@ internal static partial class Native
 
     // The resize grips lie outside the visible frame. Keep them where the pointer
     // can reach: above the taskbar, and inside the desktop on a side that has no
-    // neighbouring monitor.
+    // neighboring monitor.
     internal static Rectangle KeepGrip(Rectangle area, int left, int right, int bottom)
     {
         if (area.IsEmpty) return area;

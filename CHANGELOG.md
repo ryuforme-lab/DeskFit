@@ -8,8 +8,8 @@
 - 表示倍率100%の画面で、標準的なタイトルバーの窓にボタンが表示されない問題を修正しました。
 - Fixed windows placed against the outer edge of the desktop having no left or right resize grip. DeskFit now leaves the same narrow margin there as it does above the taskbar.
 - デスクトップの外周に接して配置した窓の左右がつかめない問題を修正しました。タスクバーの上と同じ幅のすき間を空けます。
-- While a neighbour is following a shared edge, a small hint next to the pointer says which key resizes only the window you are dragging (Shift by default). Turn it off in Settings.
-- 隣の窓が連動している間、つかんでいる窓だけを動かすキー（初期設定はShift）をカーソルのそばに表示します。設定でオフにできます。
+- Pointing at an edge that a neighbor will follow now shows a small hint next to the pointer, including which key resizes only that window (Shift by default). Turn it off in Settings.
+- 隣の窓が連動する境界にカーソルを合わせると、その窓だけを動かすキー（初期設定はShift）を含むヒントをカーソルのそばに表示します。設定でオフにできます。
 
 ## Earlier versions / これまでの変更
 

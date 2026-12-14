@@ -210,7 +210,7 @@ internal sealed class SettingsForm : Form
         Heading(Ui.T("隣り合うウィンドウ","Adjacent windows"),270);
         linked = Tick(Ui.T("境界をドラッグすると隣の窓もリサイズする","Resize both windows when dragging a shared edge"),300,p.Linked);
         fill = Tick(Ui.T("窓を閉じたときに隣の窓で隙間を埋める","Fill gaps with adjacent windows when a window closes"),330,p.Fill);
-        tips = Tick(Ui.T("連動リサイズ中に操作のヒントを表示する","Show a hint while resizing linked windows"),360,p.Tips);
+        tips = Tick(Ui.T("連動する境界で操作のヒントを表示する","Show a hint on edges that resize a neighbor"),360,p.Tips);
         Controls.Add(new Label { Text=Ui.T("ウィンドウ間の余白（0～30 px）","Gap between windows (0–30 px)"),
             Bounds=new Rectangle(24,395,295,27), TextAlign=ContentAlignment.MiddleLeft });
         gap = new NumericUpDown { Maximum=30, Value=p.Gap, TextAlign=HorizontalAlignment.Right,

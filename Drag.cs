@@ -33,6 +33,7 @@ internal sealed partial class DeskFit
             throw new System.ComponentModel.Win32Exception(error);
         }
         track.Tick += UpdatePreview;
+        edgeHover.Tick += EdgeHover;
         settle.Tick += Apply;
         correction.Tick += CorrectFrames;
     }
@@ -80,7 +81,10 @@ internal sealed partial class DeskFit
             Point p = new Point(Marshal.ReadInt32(data), Marshal.ReadInt32(data, 4));
             if (msg == press)
             {
+                // Keep the tip up from hovering an edge through to dragging it.
+                bool keepTip = EdgeTipShown;
                 ResetDrag();
+                if (keepTip) ShowLinkTip(p);
                 correction.Stop();
                 held = true;
                 start = p;
@@ -187,7 +191,7 @@ internal sealed partial class DeskFit
             RestoreLinks();
             ClearWheel();
             overlay.Hide();
-            tip.Hide();
+            if (links == null || Native.Pressed(options.Skip)) tip.Hide();
             return;
         }
         if (UpdateLinks(false))
@@ -197,7 +201,7 @@ internal sealed partial class DeskFit
             if (links != null) ShowLinkTip(p); else tip.Hide();
             return;
         }
-        tip.Hide();
+        if (links == null) tip.Hide();
         IntPtr w = Target(p);
         if (wheelMonitor != monitor || wheelWindow != w) ClearWheel();
         wheelMonitor = monitor;

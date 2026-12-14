@@ -112,6 +112,7 @@ internal sealed partial class DeskFit : ApplicationContext
             if (settings != null) settings.Dispose();
             track.Dispose();
             overlay.Dispose();
+            edgeHover.Dispose();
             tip.Dispose();
             settle.Dispose();
             tray.Visible = false;
